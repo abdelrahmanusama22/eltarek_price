@@ -18,7 +18,10 @@ class OfferTemplateForm
                     ->required()
                     ->disabled()
                     ->dehydrated()
-                    ->unique(ignoreRecord: true),
+                    ->unique(ignoreRecord: true)
+                    ->validationMessages([
+                        'unique' => 'يوجد قالب عرض بنفس المعرّف (Slug) بالفعل، يرجى تعديل اسم القالب.',
+                    ]),
                 \Filament\Forms\Components\Select::make('offer_type')
                     ->options([
                         'percentage' => 'Percentage (%)',

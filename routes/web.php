@@ -18,6 +18,7 @@ Route::prefix('sales')->name('sales.')->group(function () {
     Route::middleware(['auth:sales'])->group(function () {
         Route::get('/', [\App\Http\Controllers\Sales\PortalController::class, 'index'])->name('dashboard');
         Route::get('/offers', [\App\Http\Controllers\Sales\PortalController::class, 'offers'])->name('offers');
+        Route::get('/cashback-calculator', \App\Livewire\Sales\CashbackCalculatorPage::class)->name('cashback-calculator');
         
         // Old step-by-step routes (kept for direct links/fallback)
         Route::get('/brand/{brand}', [\App\Http\Controllers\Sales\PortalController::class, 'showBrand'])->name('brand');

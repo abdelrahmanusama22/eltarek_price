@@ -117,7 +117,15 @@ class PriceEntryResource extends Resource
                         ->label('Sales Code')
                         ->maxLength(255)
                         ->required()
+                        ->unique(table: 'price_entries', column: 'model_sales_code', ignoreRecord: true)
+                        ->validationMessages([
+                            'unique'   => 'كود البيع (Sales Code) مسجّل بالفعل في قائمة الأسعار. يرجى تعديل السجل الموجود بدلاً من إضافة سجل مكرر.',
+                            'required' => 'يرجى إدخال كود البيع (Sales Code).',
+                        ])
                         ->disabled(fn (?\Illuminate\Database\Eloquent\Model $record) => $record !== null && !empty($record->crm_id) && !auth()->user()->hasRole('super_admin'))
+                        ->helperText(fn (?\Illuminate\Database\Eloquent\Model $record) => ($record !== null && !empty($record->crm_id) && !auth()->user()->hasRole('super_admin'))
+                            ? 'مقفول لغير مدير النظام (Super Admin) لارتباط السيارة بالـ CRM.'
+                            : null)
                         ->dehydrated(),
 
                     Forms\Components\TextInput::make('year')
