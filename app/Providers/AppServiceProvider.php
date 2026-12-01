@@ -189,6 +189,55 @@ class AppServiceProvider extends ServiceProvider
         ImportAction::configureUsing(function (ImportAction $action) {
             $action->excel();
         });
+
+        // ---------------------------------------------------------------------
+        // GRACEFUL LIVEWIRE / FILAMENT EXCEPTION HANDLING
+        // Intercepts database constraint violations, role/permission denials,
+        // and business rule violations during interactive Livewire updates and
+        // surfaces clear Arabic notifications instead of raw 500 error modals.
+        // ---------------------------------------------------------------------
+        \Livewire\Livewire::listen('exception', function ($component, \Throwable $e, callable $stopPropagation): void {
+            // Only intercept interactive Livewire update requests (let full-page GET errors
+            // be rendered cleanly by bootstrap/app.php's friendly HTTP error handler).
+            $isLivewireUpdate = app()->bound('request')
+                && (request()->hasHeader('X-Livewire') || request()->routeIs('*livewire.update'));
+
+            if (! $isLivewireUpdate) {
+                return;
+            }
+
+            if (! \App\Support\FriendlyExceptionMapper::isHandled($e)) {
+                return;
+            }
+
+            \App\Support\FriendlyExceptionMapper::logTechnicalDetails($e, [
+                'component' => is_object($component) ? get_class($component) : null,
+                'source'    => 'livewire',
+            ]);
+
+            $friendly = \App\Support\FriendlyExceptionMapper::map($e);
+
+            // Send Filament toast notification (renders across all Filament pages, forms, and actions)
+            $notification = \Filament\Notifications\Notification::make()
+                ->title($friendly['title'])
+                ->body($friendly['body'])
+                ->persistent();
+
+            if ($friendly['level'] === 'warning') {
+                $notification->warning();
+            } else {
+                $notification->danger();
+            }
+
+            $notification->send();
+
+            // Also attach a Livewire field/general error for non-Filament Livewire components (e.g. Sales Portal)
+            if (is_object($component) && method_exists($component, 'addError')) {
+                $component->addError($friendly['field'] ?? 'general', $friendly['body']);
+            }
+
+            $stopPropagation();
+        });
     }
 }
 

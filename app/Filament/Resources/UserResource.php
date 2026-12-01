@@ -46,11 +46,18 @@ class UserResource extends Resource
                     ->email()
                     ->required()
                     ->unique(ignoreRecord: true)
+                    ->validationMessages([
+                        'unique' => 'البريد الإلكتروني مسجّل بالفعل لحساب آخر.',
+                        'email'  => 'يرجى إدخال بريد إلكتروني صحيح.',
+                    ])
                     ->maxLength(255),
 
                 Forms\Components\TextInput::make('username')
                     ->required()
                     ->unique(ignoreRecord: true)
+                    ->validationMessages([
+                        'unique' => 'اسم المستخدم مستخدم بالفعل لحساب آخر، يرجى اختيار اسم مختلف.',
+                    ])
                     ->maxLength(255),
 
                 Forms\Components\TextInput::make('password')

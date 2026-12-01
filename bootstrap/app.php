@@ -45,7 +45,37 @@ return Application::configure(basePath: dirname(__DIR__))
                 ]);
             }
         });
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),
         );
+
+        // Render friendly Arabic responses for handled DB, authorization, and business-rule exceptions
+        $exceptions->render(function (Throwable $e, Request $request) {
+            // Never interfere with Livewire's AJAX protocol or pass-through exceptions
+            if ($request->hasHeader('X-Livewire') || \App\Support\FriendlyExceptionMapper::shouldPassThrough($e)) {
+                return null;
+            }
+
+            if (! \App\Support\FriendlyExceptionMapper::isHandled($e)) {
+                return null;
+            }
+
+            \App\Support\FriendlyExceptionMapper::logTechnicalDetails($e, [
+                'source' => 'http',
+            ]);
+
+            $friendly = \App\Support\FriendlyExceptionMapper::map($e);
+
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'title'   => $friendly['title'],
+                    'message' => $friendly['body'],
+                    'code'    => $friendly['code'],
+                    'field'   => $friendly['field'],
+                ], $friendly['status']);
+            }
+
+            return response()->view('errors.friendly', $friendly, $friendly['status']);
+        });
     })->create();

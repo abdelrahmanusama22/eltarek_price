@@ -54,11 +54,18 @@ class SalesResource extends Resource
                     ->email()
                     ->required()
                     ->unique(ignoreRecord: true)
+                    ->validationMessages([
+                        'unique' => 'البريد الإلكتروني مسجّل بالفعل لمندوب مبيعات آخر.',
+                        'email'  => 'يرجى إدخال بريد إلكتروني صحيح.',
+                    ])
                     ->maxLength(255),
 
                 Forms\Components\TextInput::make('username')
                     ->required()
                     ->unique(ignoreRecord: true)
+                    ->validationMessages([
+                        'unique' => 'اسم المستخدم مستخدم بالفعل، يرجى اختيار اسم مستخدم مختلف.',
+                    ])
                     ->maxLength(255),
 
                 Forms\Components\TextInput::make('password')

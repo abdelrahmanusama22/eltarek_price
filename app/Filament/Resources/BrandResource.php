@@ -65,6 +65,10 @@ class BrandResource extends Resource
                 ->label('Brand Name')
                 ->required()
                 ->unique(ignoreRecord: true)
+                ->validationMessages([
+                    'unique'   => 'اسم الماركة مسجّل بالفعل في النظام، يرجى اختيار اسم مختلف.',
+                    'required' => 'يرجى إدخال اسم الماركة.',
+                ])
                 ->maxLength(255),
             Forms\Components\FileUpload::make('logo')
                 ->image()

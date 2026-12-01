@@ -73,6 +73,9 @@ class CarResource extends Resource
                     ->label('CRM Car ID')
                     ->nullable()
                     ->unique(ignoreRecord: true)
+                    ->validationMessages([
+                        'unique' => 'معرّف الـ CRM هذا مرتبط بالفعل بسيارة أخرى في النظام.',
+                    ])
                     ->helperText('External CRM ID. Leave blank if not synced yet.')
                     ->visible(fn () => auth()->user()?->can('manage_crm_id_car')),
 
@@ -112,6 +115,11 @@ class CarResource extends Resource
                 Forms\Components\TextInput::make('model_sales_code')
                     ->label('Model Sales Code')
                     ->required()
+                    ->unique(ignoreRecord: true)
+                    ->validationMessages([
+                        'unique'   => 'كود البيع (Model Sales Code) مسجّل بالفعل لسيارة أخرى. يرجى تعديل السيارة الموجودة أو إدخال كود مختلف.',
+                        'required' => 'يرجى إدخال كود البيع (Model Sales Code).',
+                    ])
                     ->maxLength(500),
 
                 Forms\Components\TextInput::make('official_price')

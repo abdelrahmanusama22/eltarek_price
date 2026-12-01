@@ -61,6 +61,10 @@ class BulkOfferResource extends Resource
                         ->label('Offer Slug (ID)')
                         ->required()
                         ->unique(ignoreRecord: true)
+                        ->validationMessages([
+                            'unique'   => 'معرّف العرض (Offer Slug) مستخدم بالفعل لعرض آخر، يرجى اختيار معرّف فريد.',
+                            'required' => 'يرجى إدخال معرّف العرض (Offer Slug).',
+                        ])
                         ->disabled(fn (?BulkOffer $record) => $record !== null)
                         ->dehydrated()
                         ->placeholder('e.g., ramadan_special_10_percent')
