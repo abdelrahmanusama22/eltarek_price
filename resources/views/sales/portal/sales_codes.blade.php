@@ -104,6 +104,56 @@
                             </span>
                         </div>
                     @endif
+
+                    @php
+                        $cardColors = $entry->card_colors ?? [];
+                        $maxVisibleColors = 6;
+                        $visibleColors = array_slice($cardColors, 0, $maxVisibleColors);
+                        $extraColors = array_slice($cardColors, $maxVisibleColors);
+                    @endphp
+                    @if(count($visibleColors) > 0)
+                        <div class="mt-4 pt-3.5 border-t border-gray-100">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1.5">
+                                    <svg class="w-3.5 h-3.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+                                    </svg>
+                                    Available Colors
+                                </span>
+                                <span class="text-[11px] font-medium text-gray-400">{{ count($cardColors) }}</span>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                @foreach($visibleColors as $color)
+                                    <span
+                                        title="{{ $color['tooltip'] }}"
+                                        aria-label="{{ $color['tooltip'] }}"
+                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gray-50 border border-gray-200 text-xs font-medium text-gray-700 hover:border-gray-300 transition-colors max-w-full"
+                                    >
+                                        @if(!empty($color['color_code']))
+                                            <span
+                                                class="w-3.5 h-3.5 rounded-full border border-gray-300 shadow-inner shrink-0"
+                                                style="background-color: {{ $color['color_code'] }}"
+                                            ></span>
+                                        @endif
+                                        <span class="truncate">{{ $color['name'] }}</span>
+                                        @if($color['stock'] !== null && $color['stock'] > 0)
+                                            <span class="text-[10px] font-semibold text-blue-700 bg-blue-50 border border-blue-100 px-1 rounded">{{ $color['stock'] }}</span>
+                                        @endif
+                                    </span>
+                                @endforeach
+
+                                @if(count($extraColors) > 0)
+                                    <span
+                                        title="{{ implode(', ', array_column($extraColors, 'name')) }}"
+                                        class="inline-flex items-center px-2 py-1 rounded-full bg-gray-100 border border-gray-200 text-[11px] font-semibold text-gray-600"
+                                    >
+                                        +{{ count($extraColors) }} more
+                                    </span>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                 </div>
                 <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 text-right mt-auto">
                     <a href="{{ route('sales.price', $entry->car) }}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-primary hover:bg-primary-dark focus:outline-none transition-colors w-full justify-center">
