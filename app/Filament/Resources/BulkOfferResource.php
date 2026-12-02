@@ -79,10 +79,11 @@ class BulkOfferResource extends Resource
                     Forms\Components\Select::make('price_basis')
                         ->label('Base Price (Depends On)')
                         ->options([
-                            'max_selling_price' => 'Retail Price "5%" (Standard)',
-                            'execution_price'   => 'Total Retail Price (Raw)',
+                            'execution_price'   => 'السعر التنفيذي (Execution / Total Retail Price)',
+                            'official_price'    => 'السعر الرسمي (Official Price)',
+                            'max_selling_price' => 'Retail Price "5%" (Standard Ceiling)',
                         ])
-                        ->default('max_selling_price')
+                        ->default('execution_price')
                         ->required()
                         ->helperText('Select which price field serves as the baseline for discount/markup.'),
 
@@ -236,8 +237,8 @@ class BulkOfferResource extends Resource
                 Tables\Columns\TextColumn::make('price_basis')
                     ->label('Basis')
                     ->badge()
-                    ->formatStateUsing(fn ($state) => $state === 'max_selling_price' ? '5% Ceiling' : 'Execution')
-                    ->color('gray')
+                    ->formatStateUsing(fn (?string $state) => \App\Models\PriceEntry::offerPriceBasisLabel($state))
+                    ->color(fn (?string $state) => \App\Models\PriceEntry::normalizeOfferPriceBasis($state) === \App\Models\PriceEntry::OFFER_BASIS_OFFICIAL ? 'info' : 'gray')
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('formatted_scope')

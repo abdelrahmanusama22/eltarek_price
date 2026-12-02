@@ -39,8 +39,8 @@ class BrandResource extends Resource
         $query = parent::getEloquentQuery();
         $user = auth()->user();
 
-        // Bypass scoping for super admins
-        if ($user && $user->hasRole('super_admin')) {
+        // Bypass scoping for super admins or users with All Brands access
+        if ($user && ($user->hasRole('super_admin') || (method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess()))) {
             return $query;
         }
 

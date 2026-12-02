@@ -20,7 +20,7 @@ class PriceEntryExcelImport implements ToModel, WithHeadingRow
         if (!$car) return null;
 
         // التحقق من صلاحيات مدير البراند
-        if (auth()->user()?->isBrandManager()) {
+        if (auth()->user()?->isBrandManager() && ! auth()->user()?->hasAllBrandsAccess()) {
             $authorizedBrandIds = auth()->user()->brands->pluck('id');
             if (!$authorizedBrandIds->contains($car->brand_id)) {
                 return null; // تجاهل السطر لو مش تبعه

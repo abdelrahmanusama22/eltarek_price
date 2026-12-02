@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\UserResource\Pages;
+use App\Models\Brand;
 use App\Models\User;
 use Filament\Forms;
 use Filament\Schemas\Schema;
@@ -13,6 +14,7 @@ use Filament\Tables\Table;
 use Filament\Actions;
 use Illuminate\Support\Facades\Hash;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 
 class UserResource extends Resource
 {
@@ -76,12 +78,42 @@ class UserResource extends Resource
                     ->native(false)
                     ->live(),
 
+                Forms\Components\Toggle::make('all_brands')
+                    ->label('All Brands (كل الماركات)')
+                    ->helperText('تفعيل صلاحية الوصول لجميع الماركات الحالية والمستقبلية تلقائياً بدون الحاجة لاختيار كل ماركة على حدة.')
+                    ->default(false)
+                    ->live()
+                    ->columnSpanFull(),
+
                 Forms\Components\Select::make('brands')
                     ->relationship('brands', 'name')
                     ->multiple()
+                    ->searchable()
                     ->preload()
-                    ->label('Assigned Brands')
-                    ->helperText('Select which brands this user can access (primarily for Brand Managers).'),
+                    ->label('Assigned Brands (الماركات المحددة)')
+                    ->disabled(fn (Get $get): bool => (bool) $get('all_brands'))
+                    ->helperText(fn (Get $get): string => (bool) $get('all_brands')
+                        ? 'تم تفعيل الوصول لكل الماركات (All Brands).'
+                        : 'اختر الماركات المسموح بها، أو استخدم "تحديد الكل" لتحديد جميع الماركات الحالية دفعة واحدة.')
+                    ->hintActions([
+                        Actions\Action::make('select_all_brands')
+                            ->label('تحديد الكل (Select All)')
+                            ->icon('heroicon-m-check-circle')
+                            ->color('primary')
+                            ->hidden(fn (Get $get): bool => (bool) $get('all_brands'))
+                            ->action(function (Set $set): void {
+                                $set('brands', Brand::query()->pluck('id')->map(fn ($id): string => (string) $id)->all());
+                            }),
+                        Actions\Action::make('clear_all_brands')
+                            ->label('مسح الكل (Clear)')
+                            ->icon('heroicon-m-x-circle')
+                            ->color('gray')
+                            ->hidden(fn (Get $get): bool => (bool) $get('all_brands') || empty($get('brands')))
+                            ->action(function (Set $set): void {
+                                $set('brands', []);
+                            }),
+                    ])
+                    ->columnSpanFull(),
             ])->columns(2),
         ]);
     }
@@ -117,10 +149,17 @@ class UserResource extends Resource
                         default         => str($state)->title(),
                     }),
 
-                Tables\Columns\TextColumn::make('brands.name')
+                Tables\Columns\TextColumn::make('authorized_brands_display')
                     ->label('Authorized Brands')
                     ->badge()
-                    ->separator(','),
+                    ->getStateUsing(function (User $record): array {
+                        if ($record->hasAllBrandsAccess()) {
+                            return ['All Brands (كل الماركات)'];
+                        }
+
+                        return $record->brands->pluck('name')->all();
+                    })
+                    ->color(fn (string $state): string => $state === 'All Brands (كل الماركات)' ? 'success' : 'primary'),
 
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()

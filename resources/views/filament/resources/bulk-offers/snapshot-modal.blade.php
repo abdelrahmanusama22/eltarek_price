@@ -16,7 +16,7 @@
         <div class="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
             <span class="text-xs text-gray-500 dark:text-gray-400 block font-medium">Price Basis</span>
             <span class="text-sm font-semibold text-gray-900 dark:text-white">
-                {{ $bulkOffer->price_basis === 'max_selling_price' ? 'Retail Price "5%"' : 'Total Retail Price' }}
+                {{ \App\Models\PriceEntry::offerPriceBasisLabel($bulkOffer->price_basis) }}
             </span>
         </div>
         <div class="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
@@ -49,10 +49,13 @@
             <tbody class="divide-y divide-gray-200 dark:divide-gray-800 bg-white dark:bg-gray-900">
                 @forelse ($vehicles as $entry)
                     @php
-                        $base = (float) ($entry->{$bulkOffer->price_basis} ?? 0);
-                        $calc = $bulkOffer->offer_type === 'percentage'
-                            ? $base + ($base * ($bulkOffer->value / 100))
-                            : $base + (float) $bulkOffer->value;
+                        $offerSpec = [
+                            'price_basis' => $bulkOffer->price_basis,
+                            'offer_type'  => $bulkOffer->offer_type,
+                            'value'       => (float) $bulkOffer->value,
+                        ];
+                        $base = $entry->resolveOfferBasePrice($offerSpec);
+                        $calc = $entry->calculateOfferPrice($offerSpec);
                     @endphp
                     <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
                         <td class="px-3 py-2 font-medium text-gray-900 dark:text-white">

@@ -28,6 +28,12 @@ class OfferTemplateForm
                         'fixed' => 'Fixed Amount (EGP)'
                     ])
                     ->required(),
+                \Filament\Forms\Components\Select::make('price_basis')
+                    ->label('Default Price Basis (حساب العرض على)')
+                    ->options(\App\Models\PriceEntry::OFFER_PRICE_BASIS_OPTIONS)
+                    ->default(\App\Models\PriceEntry::OFFER_BASIS_EXECUTION)
+                    ->required()
+                    ->native(false),
                 \Filament\Forms\Components\TextInput::make('value')
                     ->required()
                     ->numeric(),

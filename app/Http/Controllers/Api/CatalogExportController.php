@@ -12,48 +12,84 @@ class CatalogExportController extends Controller
     {
         $cars = Car::with(['brand', 'priceEntry'])->get();
 
-        // Group by brand_id, model_name, year, category
-        $grouped = $cars->groupBy(function ($car) {
-            return $car->brand_id . '_' . $car->model_name . '_' . $car->year . '_' . $car->category;
+        // Group Car-backed rows AND standalone PriceEntries (when cars is empty or deleted)
+        $records = $cars->map(function (Car $car): array {
+            $priceEgp = $car->priceEntry?->official_price ?? $car->official_price;
+            $active = $car->priceEntry
+                ? strtoupper((string) $car->priceEntry->hold_status) === 'NO'
+                : strtoupper((string) $car->crm_hold_status) === 'NO';
+
+            return [
+                'brand_id'   => $car->brand_id,
+                'brand_name' => $car->brand?->name ?? '',
+                'model'      => $car->model_name,
+                'year'       => $car->year,
+                'category'   => $car->category,
+                'sales_code' => $car->model_sales_code,
+                'crm_id'     => $car->crm_id ?? $car->priceEntry?->crm_id,
+                'price_egp'  => (float) $priceEgp,
+                'active'     => $active,
+            ];
+        });
+
+        // Include PriceEntries whose linked Car was deleted or never created
+        $coveredSalesCodes = $cars->pluck('model_sales_code')->filter()->all();
+        $standaloneEntries = \App\Models\PriceEntry::with('brand')
+            ->where(function ($q) use ($coveredSalesCodes) {
+                $q->whereNull('car_id');
+                if (! empty($coveredSalesCodes)) {
+                    $q->where(function ($sub) use ($coveredSalesCodes) {
+                        $sub->whereNull('model_sales_code')
+                            ->orWhereNotIn('model_sales_code', $coveredSalesCodes);
+                    });
+                }
+            })
+            ->get();
+
+        foreach ($standaloneEntries as $entry) {
+            $records->push([
+                'brand_id'   => $entry->brand_id,
+                'brand_name' => $entry->brand?->name ?? '',
+                'model'      => $entry->model_name ?? ($entry->model_sales_code ?? $entry->crm_id ?? ''),
+                'year'       => $entry->year,
+                'category'   => null,
+                'sales_code' => $entry->model_sales_code ?? $entry->crm_id ?? '',
+                'crm_id'     => $entry->crm_id,
+                'price_egp'  => (float) $entry->official_price,
+                'active'     => strtoupper((string) $entry->hold_status) === 'NO',
+            ]);
+        }
+
+        $grouped = $records->groupBy(function (array $item) {
+            return $item['brand_id'] . '_' . $item['model'] . '_' . $item['year'] . '_' . $item['category'];
         });
 
         $data = [];
 
-        foreach ($grouped as $groupCars) {
-            $firstCar = $groupCars->first();
+        foreach ($grouped as $groupItems) {
+            $first = $groupItems->first();
 
-            $trims = $groupCars->map(function ($car) {
-                // Trim price_egp should be mapped from price_entries.official_price (fallback to cars.official_price if null).
-                $priceEgp = $car->priceEntry?->official_price ?? $car->official_price;
-
-                // Trim active (boolean) should be mapped from price_entries.hold_status (set to true if 'NO', otherwise false. Fallback to cars.crm_hold_status).
-                if ($car->priceEntry) {
-                    $active = strtoupper((string) $car->priceEntry->hold_status) === 'NO';
-                } else {
-                    $active = strtoupper((string) $car->crm_hold_status) === 'NO';
-                }
-
-                return [
-                    'name' => $car->model_sales_code,
-                    'price_egp' => (float) $priceEgp,
-                    'active' => $active,
-                ];
-            })->values()->toArray();
+            $trims = $groupItems->map(fn (array $item): array => [
+                'name'      => $item['sales_code'],
+                'crm_id'    => $item['crm_id'],
+                'price_egp' => $item['price_egp'],
+                'active'    => $item['active'],
+            ])->values()->toArray();
 
             $data[] = [
-                'brand_id' => $firstCar->brand_id,
-                'brand_name' => $firstCar->brand?->name ?? '',
-                'model' => $firstCar->model_name,
-                'model_ar' => $firstCar->model_name, // model_ar is not available, falling back to model_name
-                'year' => $firstCar->year,
-                'category' => $firstCar->category,
-                'trims' => $trims,
+                'brand_id'   => $first['brand_id'],
+                'brand_name' => $first['brand_name'],
+                'model'      => $first['model'],
+                'model_ar'   => $first['model'],
+                'year'       => $first['year'],
+                'category'   => $first['category'],
+                'trims'      => $trims,
             ];
         }
 
         return response()->json([
             'success' => true,
-            'data' => $data,
+            'data'    => $data,
         ]);
     }
 }

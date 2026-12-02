@@ -23,37 +23,44 @@ class PortalController extends Controller
 
     /**
      * Step 2: Show unique Model Names under the selected Brand.
+     * Sources models directly from PriceEntry (with Car fallback) so conflicted or
+     * car-less entries remain visible in the Price List.
      */
     public function showBrand(Brand $brand)
     {
-        // Fetch unique model names for this brand
-        $models = Car::where('brand_id', $brand->id)
-            ->whereHas('priceEntry', function ($query) {
-                $query->whereIn('hold_status', ['NO', 'Wishing List']);
-            })
-            ->select('model_name')
-            ->distinct()
-            ->orderBy('model_name')
-            ->get()
-            ->pluck('model_name');
+        $entries = \App\Models\PriceEntry::where('brand_id', $brand->id)
+            ->whereIn('hold_status', ['NO', 'Wishing List'])
+            ->with('car')
+            ->get();
+
+        $models = $entries
+            ->map(fn (\App\Models\PriceEntry $entry): ?string => filled($entry->model_name) ? trim($entry->model_name) : (filled($entry->car?->model_name) ? trim($entry->car->model_name) : null))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
 
         return view('sales.portal.models', compact('brand', 'models'));
     }
 
     /**
      * Step 3: Show Model Sales Codes for a specific Model Name under the Brand.
+     * Includes conflicted and car-less PriceEntries without dropping rows.
      */
     public function showModels(Brand $brand, string $model_name)
     {
         $priceEntries = \App\Models\PriceEntry::where('brand_id', $brand->id)
             ->whereIn('hold_status', ['NO', 'Wishing List'])
-            ->whereHas('car', function ($query) use ($model_name) {
-                $query->where('model_name', $model_name);
+            ->where(function ($query) use ($model_name) {
+                $query->where('model_name', $model_name)
+                    ->orWhereHas('car', function ($carQuery) use ($model_name) {
+                        $carQuery->where('model_name', $model_name);
+                    });
             })
             ->with(['car', 'brand'])
             ->get()
             ->sortBy(function ($entry) {
-                return $entry->car->model_sales_code ?? '';
+                return $entry->model_sales_code ?? $entry->car?->model_sales_code ?? '';
             })
             ->values();
 

@@ -194,6 +194,22 @@ return [
                 'update',
                 'delete',
             ],
+            \App\Filament\Resources\PriceEntryResource::class => [
+                'viewAny',
+                'view',
+                'create',
+                'update',
+                'delete',
+                'deleteAny',
+                'restore',
+                'forceDelete',
+                'forceDeleteAny',
+                'restoreAny',
+                'replicate',
+                'reorder',
+                'manage_crm_id',
+                'update_dynamic_offers',
+            ],
         ],
         'exclude' => [
             //

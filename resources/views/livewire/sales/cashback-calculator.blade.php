@@ -974,7 +974,7 @@
                     lines.push(`• قيمة الكاش باك: ${this.formatInt(r.cashback_value)} ${currency}`);
                 }
 
-                lines.push(`• سعر السيارة في الفاتورة: ${this.formatInt(r.invoice_price)} ${currency}`);
+                lines.push(`• سعر السيارة بعد الكاش باك : ${this.formatInt(r.invoice_price)} ${currency}`);
                 lines.push(`• قيمة التمويل: ${this.formatInt(r.finance_amount)} ${currency}`);
 
                 if (r.monthly_installment !== null) {

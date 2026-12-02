@@ -16,7 +16,7 @@ class PriceEntryExporter extends Exporter
         return [
             ExportColumn::make('actual_crm_id')
                 ->label('CRM ID')
-                ->state(fn (PriceEntry $record) => $record->car?->crm_id),
+                ->state(fn (PriceEntry $record) => filled($record->crm_id) ? $record->crm_id : $record->car?->crm_id),
             ExportColumn::make('car.id')->label('Internal Car ID'),
             ExportColumn::make('official_price')->label('Official Price'),
             ExportColumn::make('execution_price')->label('Execution Price'),

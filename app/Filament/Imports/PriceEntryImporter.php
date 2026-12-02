@@ -17,14 +17,26 @@ class PriceEntryImporter extends Importer
         return [
             ImportColumn::make('crm_id')
                 ->label('CRM ID')
+                ->guess(['crm_id', 'CRM ID', 'crm id', 'CRM Car ID', 'رقم CRM'])
+                ->castStateUsing(fn (mixed $state): ?string => \App\Services\CrmPriceSyncService::normalizeCrmId($state))
                 ->rules(['nullable', 'string', 'max:255']),
 
             ImportColumn::make('brand')
-                ->relationship('brand', 'name')
+                ->relationship(resolveUsing: function (mixed $state): ?\App\Models\Brand {
+                    $clean = trim((string) ($state ?? ''));
+                    if ($clean === '') {
+                        return null;
+                    }
+
+                    return \App\Models\Brand::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($clean)])->first()
+                        ?? \App\Models\Brand::firstOrCreate(['name' => $clean]);
+                })
                 ->rules(['nullable']),
 
             ImportColumn::make('model_sales_code')
                 ->label('Model Sales Code')
+                ->guess(['model_sales_code', 'Sales Code', 'Model Sales Code', 'كود البيع'])
+                ->castStateUsing(fn (mixed $state): ?string => \App\Services\CrmPriceSyncService::normalizeSalesCode($state))
                 ->rules(['nullable', 'string']),
 
             ImportColumn::make('official_price')
@@ -242,100 +254,143 @@ class PriceEntryImporter extends Importer
 
     /**
      * Resolve the record to create or update for each imported row.
-     * This is where multi-tenancy validation happens (PRD Section 4.2).
+     * Supports syncing by CRM ID and/or Model Sales Code even when `cars` is empty or deleted.
      */
     public function resolveRecord(): ?PriceEntry
     {
-        $salesCode = $this->data['model_sales_code'] ?? null;
-        
-        if (empty($salesCode)) {
-            $this->addError('model_sales_code', 'Model Sales Code is required.');
+        $crmId     = \App\Services\CrmPriceSyncService::normalizeCrmId($this->data['crm_id'] ?? null);
+        $salesCode = \App\Services\CrmPriceSyncService::normalizeSalesCode($this->data['model_sales_code'] ?? null);
+
+        if ($crmId === null && $salesCode === null) {
+            $this->addError('crm_id', 'يرجى توفير CRM ID أو كود البيع (Model Sales Code) لكل صف.');
             return null;
         }
 
-        $car = Car::where('model_sales_code', $salesCode)->first();
-
+        // Non-blocking lookup in `cars` (works cleanly even if `cars` is empty or records were deleted)
+        $car = \App\Services\CrmPriceSyncService::findExistingCar($crmId, $salesCode);
         if ($car) {
             $this->data['car_id'] = $car->id;
-            
-            if (auth()->user()?->isBrandManager()) {
-                $authorizedBrandIds = auth()->user()->brands->pluck('id');
+        }
 
-                if (! $authorizedBrandIds->contains($car->brand_id)) {
-                    $this->addError(
-                        'model_sales_code',
-                        "Unauthorized: Car with Sales Code [{$salesCode}] belongs to a brand you are not authorized to manage."
-                    );
-                    return null;
-                }
+        // Match existing PriceEntry by CRM ID first, then Model Sales Code
+        $existingEntry = \App\Services\CrmPriceSyncService::findExistingPriceEntry($crmId, $salesCode);
+
+        // Enforce Brand Manager multi-tenancy against whichever brand is known
+        $resolvedBrandId = $car?->brand_id ?? $existingEntry?->brand_id;
+        if ($resolvedBrandId && auth()->user()?->isBrandManager() && ! auth()->user()?->hasAllBrandsAccess()) {
+            $authorizedBrandIds = auth()->user()->brands->pluck('id');
+
+            if (! $authorizedBrandIds->contains($resolvedBrandId)) {
+                $identifier = $crmId ?? $salesCode;
+                $this->addError(
+                    $crmId !== null ? 'crm_id' : 'model_sales_code',
+                    "غير مصرّح: السجل [{$identifier}] ينتمي إلى ماركة غير مسندة لحسابك."
+                );
+                return null;
             }
         }
 
-        // Upsert: find existing entry or instantiate a new one based on model_sales_code.
-        return PriceEntry::firstOrNew(['model_sales_code' => $salesCode]);
+        if ($existingEntry) {
+            return $existingEntry;
+        }
+
+        $entry = new PriceEntry();
+        if ($crmId !== null) {
+            $entry->crm_id = $crmId;
+        }
+        if ($salesCode !== null) {
+            $entry->model_sales_code = $salesCode;
+        }
+
+        return $entry;
     }
 
     /**
-     * After successful row resolution, fill in computed/denormalized fields.
+     * After successful row resolution, fill in computed/denormalized fields safely without requiring `cars`.
      */
     protected function beforeCreate(): void
     {
-        /** @var PriceEntry $record */
-        $record = $this->record;
-
-        // Link car_id if found
-        if (isset($this->data['car_id'])) {
-            $record->car_id = $this->data['car_id'];
-        }
-
-        // Denormalize brand_id from the car for query-scoping performance
-        if (empty($record->brand_id) && !empty($record->car_id)) {
-            $car = Car::find($record->car_id);
-            if ($car) {
-                $record->brand_id = $car->brand_id;
-            }
-        }
-        
-        // If brand_id is still empty, fallback to the first authorized brand or default (to prevent DB crash)
-        if (empty($record->brand_id)) {
-            $record->brand_id = auth()->user()?->brands->first()?->id ?? \App\Models\Brand::first()?->id ?? 1;
-        }
+        $this->hydrateRecordRelationsSafely();
     }
 
     protected function beforeSave(): void
     {
+        $this->hydrateRecordRelationsSafely();
+    }
+
+    protected function hydrateRecordRelationsSafely(): void
+    {
+        /** @var PriceEntry $record */
         $record = $this->record;
 
-        // Link car_id if found
-        if (isset($this->data['car_id'])) {
-            $record->car_id = $this->data['car_id'];
+        $crmId     = \App\Services\CrmPriceSyncService::normalizeCrmId($record->crm_id ?? $this->data['crm_id'] ?? null);
+        $salesCode = \App\Services\CrmPriceSyncService::normalizeSalesCode($record->model_sales_code ?? $this->data['model_sales_code'] ?? null);
+
+        if ($crmId !== null) {
+            $record->crm_id = $crmId;
+        }
+        if ($salesCode !== null) {
+            $record->model_sales_code = $salesCode;
         }
 
-        // Same brand_id sync logic on updates
-        if (empty($record->brand_id) && !empty($record->car_id)) {
-            $car = Car::find($record->car_id);
-            if ($car) {
-                $record->brand_id = $car->brand_id;
+        $car = isset($this->data['car_id'])
+            ? Car::find($this->data['car_id'])
+            : \App\Services\CrmPriceSyncService::findExistingCar($crmId, $salesCode);
+
+        if ($car) {
+            if (empty($record->crm_id) && filled($car->crm_id)) {
+                $record->crm_id = $car->crm_id;
+            }
+            if (empty($record->model_sales_code) && filled($car->model_sales_code)) {
+                $record->model_sales_code = $car->model_sales_code;
+            }
+            if (empty($record->model_name) && filled($car->model_name)) {
+                $record->model_name = $car->model_name;
+            }
+            if (empty($record->year) && filled($car->year)) {
+                $record->year = $car->year;
             }
         }
-        
-        // If brand_id is still empty, fallback to the first authorized brand or default (to prevent DB crash)
-        if (empty($record->brand_id)) {
-            $record->brand_id = auth()->user()?->brands->first()?->id ?? \App\Models\Brand::first()?->id ?? 1;
+
+        $record->brand_id = \App\Services\CrmPriceSyncService::resolveBrandId(
+            explicitBrandId: ! empty($record->brand_id) ? (int) $record->brand_id : null,
+            brandName: is_string($this->data['brand'] ?? null) ? $this->data['brand'] : null,
+            car: $car,
+            existingEntry: $record->exists ? $record : null,
+            actor: auth()->user(),
+        );
+
+        // Safely auto-link or create `Car` when full identity exists; otherwise keep `car_id = null` cleanly
+        if (! $car) {
+            $car = \App\Services\CrmPriceSyncService::resolveOrCreateCarSafely([
+                'crm_id'           => $record->crm_id,
+                'brand_id'         => $record->brand_id,
+                'model_name'       => $record->model_name,
+                'model_sales_code' => $record->model_sales_code,
+                'year'             => $record->year,
+                'official_price'   => $record->official_price,
+                'execution_price'  => $record->execution_price,
+                'hold_status'      => $record->hold_status,
+            ]);
+        }
+
+        $record->car_id = $car?->id;
+
+        if (empty($record->hold_status)) {
+            $record->hold_status = 'NO';
         }
     }
 
     public static function getCompletedNotificationBody(Import $import): string
     {
-        $body = 'Your price entry import has completed. '
-              . number_format($import->successful_rows)
-              . ' '
-              . str('row')->plural($import->successful_rows)
-              . ' imported successfully.';
+        $successCount = number_format($import->successful_rows);
+        $body = "تمت مزامنة واستيراد {$successCount} سجل بنجاح ({$successCount} "
+            . str('row')->plural($import->successful_rows)
+            . ' synced).';
 
         if ($failedRowsCount = $import->getFailedRowsCount()) {
-            $body .= ' ' . number_format($failedRowsCount) . ' '
-                   . str('row')->plural($failedRowsCount) . ' failed to import.';
+            $failedFormatted = number_format($failedRowsCount);
+            $body .= " تعذّر استيراد {$failedFormatted} صف ({$failedFormatted} failed — يرجى مراجعة ملف الأخطاء).";
         }
 
         return $body;

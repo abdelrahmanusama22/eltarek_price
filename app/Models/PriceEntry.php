@@ -12,6 +12,14 @@ class PriceEntry extends Model
 {
     use LogsActivity;
 
+    public const OFFER_BASIS_EXECUTION = 'execution';
+    public const OFFER_BASIS_OFFICIAL  = 'official';
+
+    public const OFFER_PRICE_BASIS_OPTIONS = [
+        self::OFFER_BASIS_EXECUTION => 'السعر التنفيذي (Execution Price)',
+        self::OFFER_BASIS_OFFICIAL  => 'السعر الرسمي (Official Price)',
+    ];
+
     protected $fillable = [
         'car_id',
         'crm_id',
@@ -131,6 +139,140 @@ class PriceEntry extends Model
     }
 
     // -------------------------------------------------------------------------
+    // Offer Price Calculation Helpers (Single Source of Truth)
+    // -------------------------------------------------------------------------
+
+    /**
+     * Normalizes an offer's price_basis value for consistent calculation and backward compatibility.
+     */
+    public static function normalizeOfferPriceBasis(?string $basis): string
+    {
+        $normalized = strtolower(trim((string) $basis));
+
+        return match ($normalized) {
+            'official', 'official_price'     => self::OFFER_BASIS_OFFICIAL,
+            'max_selling_price'              => 'max_selling_price',
+            'execution', 'execution_price', '' => self::OFFER_BASIS_EXECUTION,
+            default                          => self::OFFER_BASIS_EXECUTION,
+        };
+    }
+
+    /**
+     * Human-friendly label for an offer's price basis.
+     */
+    public static function offerPriceBasisLabel(?string $basis): string
+    {
+        return match (self::normalizeOfferPriceBasis($basis)) {
+            self::OFFER_BASIS_OFFICIAL => 'السعر الرسمي (Official)',
+            'max_selling_price'        => 'سعر التجزئة 5% (Retail 5%)',
+            default                    => 'السعر التنفيذي (Execution)',
+        };
+    }
+
+    /**
+     * Short Arabic label for compact Sales Portal badges.
+     */
+    public static function offerPriceBasisShortLabel(?string $basis): string
+    {
+        return match (self::normalizeOfferPriceBasis($basis)) {
+            self::OFFER_BASIS_OFFICIAL => 'على السعر الرسمي',
+            'max_selling_price'        => 'على سعر الـ 5%',
+            default                    => 'على السعر التنفيذي',
+        };
+    }
+
+    /**
+     * Pure calculation helper usable by both Filament form reactive closures and server-side models/views.
+     *
+     * @param  array<string, mixed>  $offer
+     * @return array{price_basis: string, base_price: float, final_price: float, label: string}
+     */
+    public static function computeOfferPrice(
+        float $officialPrice,
+        float $executionPrice,
+        array $offer,
+        ?float $maxSellingPrice = null,
+    ): array {
+        $basis = self::normalizeOfferPriceBasis($offer['price_basis'] ?? $offer['base_price_type'] ?? null);
+
+        $basePrice = match ($basis) {
+            self::OFFER_BASIS_OFFICIAL => $officialPrice,
+            'max_selling_price'        => ($maxSellingPrice !== null && $maxSellingPrice > 0) ? $maxSellingPrice : $executionPrice,
+            default                    => $executionPrice,
+        };
+
+        $offerType = strtolower((string) ($offer['offer_type'] ?? 'fixed'));
+        $value     = (float) ($offer['value'] ?? $offer['price'] ?? 0);
+
+        $finalPrice = $offerType === 'percentage'
+            ? $basePrice + ($basePrice * ($value / 100))
+            : $basePrice + $value;
+
+        return [
+            'price_basis' => $basis,
+            'base_price'  => round($basePrice, 2),
+            'final_price' => round($finalPrice, 2),
+            'label'       => self::offerPriceBasisLabel($basis),
+        ];
+    }
+
+    /**
+     * Resolves the baseline price (Official, Execution, or Max Selling) for an offer on this entry.
+     *
+     * @param  array<string, mixed>  $offer
+     */
+    public function resolveOfferBasePrice(array $offer): float
+    {
+        return self::computeOfferPrice(
+            officialPrice: (float) ($this->official_price ?? 0),
+            executionPrice: (float) ($this->execution_price ?? 0),
+            offer: $offer,
+            maxSellingPrice: $this->max_selling_price !== null ? (float) $this->max_selling_price : null,
+        )['base_price'];
+    }
+
+    /**
+     * Computes the final offer price for a single offer item on this PriceEntry.
+     *
+     * @param  array<string, mixed>  $offer
+     */
+    public function calculateOfferPrice(array $offer): float
+    {
+        return self::computeOfferPrice(
+            officialPrice: (float) ($this->official_price ?? 0),
+            executionPrice: (float) ($this->execution_price ?? 0),
+            offer: $offer,
+            maxSellingPrice: $this->max_selling_price !== null ? (float) $this->max_selling_price : null,
+        )['final_price'];
+    }
+
+    /**
+     * Normalizes an array of offer payloads, ensuring each item carries an explicit
+     * `price_basis` and server-computed `calculated_price`.
+     *
+     * @param  array<int, array<string, mixed>>  $offers
+     * @return array<int, array<string, mixed>>
+     */
+    public function normalizeOffersPayload(array $offers): array
+    {
+        $official   = (float) ($this->official_price ?? 0);
+        $execution  = (float) ($this->execution_price ?? 0);
+        $maxSelling = $this->max_selling_price !== null ? (float) $this->max_selling_price : null;
+
+        return array_values(array_map(function ($offer) use ($official, $execution, $maxSelling) {
+            if (! is_array($offer)) {
+                return $offer;
+            }
+
+            $computed = self::computeOfferPrice($official, $execution, $offer, $maxSelling);
+            $offer['price_basis']      = $computed['price_basis'];
+            $offer['calculated_price'] = $computed['final_price'];
+
+            return $offer;
+        }, $offers));
+    }
+
+    // -------------------------------------------------------------------------
     // Relationships
     // -------------------------------------------------------------------------
 
@@ -220,6 +362,41 @@ class PriceEntry extends Model
         }
         
         return $mismatches;
+    }
+
+    /**
+     * Whether this PriceEntry currently has any unresolved CRM conflicts with its linked Car.
+     */
+    public function getHasConflictAttribute(): bool
+    {
+        return count($this->getConflictsWithCar($this->car)) > 0;
+    }
+
+    /**
+     * Human-readable summary of fields conflicting with the linked Car.
+     */
+    public function getConflictSummaryAttribute(): string
+    {
+        $conflicts = $this->getConflictsWithCar($this->car);
+        if (empty($conflicts)) {
+            return '';
+        }
+
+        return collect(array_keys($conflicts))
+            ->map(fn (string $field): string => ucwords(str_replace('_', ' ', $field)))
+            ->implode(', ');
+    }
+
+    /**
+     * Resolves the Sales Portal detail URL cleanly whether a linked Car exists or not.
+     */
+    public function getSalesPortalUrlAttribute(): string
+    {
+        if ($this->car) {
+            return route('sales.price', $this->car);
+        }
+
+        return route('sales.price-entry', $this);
     }
 
     /**

@@ -287,8 +287,8 @@ class ActivityLogResource extends Resource
             return $query->whereNull('id');
         }
 
-        // Super Admins see everything
-        if ($user->isSuperAdmin()) {
+        // Super Admins and All-Brands users see everything
+        if ($user->isSuperAdmin() || (method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess())) {
             return $query;
         }
 

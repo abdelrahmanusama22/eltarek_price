@@ -18,12 +18,12 @@ class PriceEntriesExport implements FromQuery, WithHeadings, WithMapping, WithEv
     protected $mismatchedCells = [];
 
     protected $columnMap = [
-        'official_price'   => ['crm' => 'official_price',   'col' => 'G'],
-        'execution_price'  => ['crm' => 'official_price',   'col' => 'H'],
-        'hold_status'      => ['crm' => 'crm_hold_status',  'col' => 'I'],
-        'model_name'       => ['crm' => 'model_name',       'col' => 'D'],
-        'model_sales_code' => ['crm' => 'model_sales_code', 'col' => 'E'],
-        'year'             => ['crm' => 'year',             'col' => 'F'],
+        'brand_id'         => ['col' => 'C'],
+        'model_name'       => ['col' => 'D'],
+        'model_sales_code' => ['col' => 'E'],
+        'year'             => ['col' => 'F'],
+        'official_price'   => ['col' => 'G'],
+        'hold_status'      => ['col' => 'J'],
     ];
 
     public function __construct(?Builder $query = null)
@@ -57,18 +57,16 @@ class PriceEntriesExport implements FromQuery, WithHeadings, WithMapping, WithEv
     {
         $this->currentRow++;
 
+        $conflicts = $record->getConflictsWithCar($record->car);
         foreach ($this->columnMap as $priceField => $info) {
-            $crmField = $info['crm'];
-            $colLetter = $info['col'];
-
-            if ($record->car && $record->{$priceField} != $record->car->{$crmField}) {
-                $this->mismatchedCells[] = $colLetter . $this->currentRow;
+            if (isset($conflicts[$priceField])) {
+                $this->mismatchedCells[] = $info['col'] . $this->currentRow;
             }
         }
 
         return [
             $record->id,
-            $record->car?->crm_id, // تم التعديل هنا لجلب الـ CRM ID الخارجي الصحيح
+            filled($record->crm_id) ? $record->crm_id : $record->car?->crm_id,
             $record->brand?->name,
             $record->model_name,
             $record->model_sales_code,

@@ -173,16 +173,31 @@
                         <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-primary-light"></div>
                         
                         <div class="p-6 flex-grow mt-1">
-                            <div class="flex justify-between items-start mb-4">
+                            <div class="flex justify-between items-start gap-2 mb-4">
                                 <div>
-                                    <h3 class="text-xl font-bold text-gray-900">{{ $entry->car->model_sales_code }}</h3>
-                                    <p class="text-sm text-gray-500">{{ $entry->year }} &bull; {{ $entry->car->category }}</p>
+                                    <h3 class="text-xl font-bold text-gray-900">{{ $entry->model_sales_code ?? $entry->car?->model_sales_code ?? $entry->crm_id ?? 'N/A' }}</h3>
+                                    <p class="text-sm text-gray-500">
+                                        {{ $entry->year ?? $entry->car?->year }}
+                                        @if($entry->car?->category)
+                                            &bull; {{ $entry->car->category }}
+                                        @endif
+                                    </p>
                                 </div>
-                                @if($entry->hold_status !== 'NO')
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $entry->hold_status === 'STOP' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800' }}">
-                                        {{ $entry->hold_status }}
-                                    </span>
-                                @endif
+                                <div class="flex flex-col items-end gap-1 shrink-0">
+                                    @if($entry->hold_status !== 'NO')
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $entry->hold_status === 'STOP' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800' }}">
+                                            {{ $entry->hold_status }}
+                                        </span>
+                                    @endif
+                                    @if($entry->has_conflict)
+                                        <span
+                                            title="CRM Conflict: {{ $entry->conflict_summary }}"
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"
+                                        >
+                                            CRM Sync Review
+                                        </span>
+                                    @endif
+                                </div>
                             </div>
                             
                             <div class="mt-4 pb-4 border-b border-gray-100">
@@ -215,7 +230,7 @@
                             @endif
                         </div>
                         <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 text-right mt-auto">
-                            <a href="{{ route('sales.price', $entry->car) }}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-primary hover:bg-primary-dark focus:outline-none transition-colors w-full justify-center">
+                            <a href="{{ $entry->sales_portal_url }}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-primary hover:bg-primary-dark focus:outline-none transition-colors w-full justify-center">
                                 View Price List &rarr;
                             </a>
                         </div>
