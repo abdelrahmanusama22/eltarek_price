@@ -51,7 +51,7 @@
                         {{-- Ambient backdrop --}}
                         <img src="{{ $firstImgUrl }}" alt="" class="absolute inset-0 w-full h-full object-cover filter blur-md opacity-35 scale-125 pointer-events-none" aria-hidden="true">
                         {{-- Crisp foreground --}}
-                        <img src="{{ $firstImgUrl }}" alt="{{ $entry->car->model_sales_code }}" loading="lazy" class="relative z-10 w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-300">
+                        <img src="{{ $firstImgUrl }}" alt="{{ $entry->model_sales_code ?? $entry->car?->model_sales_code ?? 'Vehicle' }}" loading="lazy" class="relative z-10 w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-300">
                         @if(count($entry->images) > 1)
                             <span class="absolute bottom-2 right-2 z-20 px-2 py-0.5 rounded-md text-[11px] font-semibold text-white bg-black/60 backdrop-blur-sm flex items-center gap-1 border border-white/10">
                                 <svg class="w-3 h-3 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -65,10 +65,15 @@
                 @endif
 
                 <div class="p-6 flex-grow mt-1">
-                    <div class="flex justify-between items-start mb-4">
+                    <div class="flex justify-between items-start gap-2 mb-4">
                         <div>
-                            <h3 class="text-xl font-bold text-gray-900">{{ $entry->car->model_sales_code }}</h3>
-                            <p class="text-sm text-gray-500">{{ $entry->year }} &bull; {{ $entry->car->category }}</p>
+                            <h3 class="text-xl font-bold text-gray-900">{{ $entry->model_sales_code ?? $entry->car?->model_sales_code ?? $entry->crm_id ?? 'N/A' }}</h3>
+                            <p class="text-sm text-gray-500">
+                                {{ $entry->year ?? $entry->car?->year }}
+                                @if($entry->car?->category)
+                                    &bull; {{ $entry->car->category }}
+                                @endif
+                            </p>
                             @if($entry->warranty_info)
                                 <div class="mt-2 flex items-center gap-1 text-xs text-indigo-600 bg-indigo-50 border border-indigo-100 px-2 py-1 rounded-md w-fit font-medium">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -78,11 +83,24 @@
                                 </div>
                             @endif
                         </div>
-                        @if($entry->hold_status !== 'NO')
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $entry->hold_status === 'STOP' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800' }}">
-                                {{ $entry->hold_status }}
-                            </span>
-                        @endif
+                        <div class="flex flex-col items-end gap-1 shrink-0">
+                            @if($entry->hold_status !== 'NO')
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $entry->hold_status === 'STOP' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800' }}">
+                                    {{ $entry->hold_status }}
+                                </span>
+                            @endif
+                            @if($entry->has_conflict)
+                                <span
+                                    title="CRM Conflict: {{ $entry->conflict_summary }}"
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"
+                                >
+                                    <svg class="w-3 h-3 text-amber-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                        <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
+                                    </svg>
+                                    CRM Sync Review
+                                </span>
+                            @endif
+                        </div>
                     </div>
                     
                     <div class="mt-4 pb-4 border-b border-gray-100">
@@ -156,7 +174,7 @@
                     @endif
                 </div>
                 <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 text-right mt-auto">
-                    <a href="{{ route('sales.price', $entry->car) }}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-primary hover:bg-primary-dark focus:outline-none transition-colors w-full justify-center">
+                    <a href="{{ $entry->sales_portal_url }}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-primary hover:bg-primary-dark focus:outline-none transition-colors w-full justify-center">
                         View Price List &rarr;
                     </a>
                 </div>

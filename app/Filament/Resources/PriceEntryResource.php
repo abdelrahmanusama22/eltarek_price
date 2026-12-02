@@ -8,6 +8,7 @@ use App\Filament\Resources\PriceEntryResource\Pages;
 use App\Filament\Resources\PriceEntryResource\RelationManagers\ActivityLogsRelationManager;
 use App\Models\Car;
 use App\Models\PriceEntry;
+use App\Policies\PriceEntryPolicy;
 use Filament\Forms;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -54,14 +55,16 @@ class PriceEntryResource extends Resource
             return $query;
         }
 
-        // Scope by assigned brands
-        $assignedBrandIds = $user ? $user->brands->pluck('id')->toArray() : [];
-        
-        if (!empty($assignedBrandIds)) {
-            $query->whereIn('brand_id', $assignedBrandIds);
-        } else {
-            // User with no assigned brands sees nothing
-            $query->whereRaw('0 = 1');
+        // Scope by assigned brands unless the user has explicit All Brands access
+        if (! ($user && method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess())) {
+            $assignedBrandIds = $user ? $user->brands->pluck('id')->toArray() : [];
+
+            if (! empty($assignedBrandIds)) {
+                $query->whereIn('brand_id', $assignedBrandIds);
+            } else {
+                // User with no assigned brands sees nothing
+                $query->whereRaw('0 = 1');
+            }
         }
 
         // Hide 'STOP' entries for everyone except the super_admin
@@ -76,17 +79,29 @@ class PriceEntryResource extends Resource
 
     public static function form(Schema $form): Schema
     {
+        $isOffersOnly = static fn (): bool => PriceEntryPolicy::isOffersOnlyUser(auth()->user());
+        $viewOnlyNote = 'للعرض فقط — صلاحية دورك تسمح بتعديل قسم العروض الديناميكية (Dynamic Offers) فقط.';
+
         return $form->schema([
+
+            // ── Offers-Only Role Notice ───────────────────────────────────────
+            Schemas\Components\Section::make('صلاحية تعديل العروض الديناميكية فقط (Dynamic Offers Only)')
+                ->description('جميع بيانات السيارة والأسعار وحالة التوفر والألوان للعرض فقط ولا يمكن تعديلها لدورك الحالي. يمكنك الإضافة أو التعديل فقط في قسم العروض الديناميكية (Dynamic Offers).')
+                ->icon('heroicon-o-lock-closed')
+                ->visible($isOffersOnly)
+                ->schema([]),
 
             // ── Core Pricing Section ──────────────────────────────────────────
             Schemas\Components\Section::make('Price Entry')
-                ->description('Enter official and execution prices. The engine will automatically compute max selling price and 3M protection price on save.')
+                ->description(fn (): string => $isOffersOnly()
+                    ? $viewOnlyNote
+                    : 'Enter official and execution prices. The engine will automatically compute max selling price and 3M protection price on save.')
                 ->schema([
                     Forms\Components\TextInput::make('crm_id')
                         ->label('CRM ID')
                         ->maxLength(255)
-                        ->disabled(fn () => !auth()->check() || !auth()->user()->hasRole('super_admin'))
-                        ->dehydrated(),
+                        ->disabled(fn (): bool => $isOffersOnly() || !auth()->check() || !auth()->user()->hasRole('super_admin'))
+                        ->dehydrated(fn (): bool => ! $isOffersOnly()),
                     Forms\Components\Select::make('brand_id')
                         ->label('Brand')
                         ->options(function () {
@@ -94,7 +109,7 @@ class PriceEntryResource extends Resource
                             if (!$user) {
                                 return [];
                             }
-                            if ($user->hasRole('super_admin')) {
+                            if ($user->hasRole('super_admin') || (method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess())) {
                                 return \App\Models\Brand::pluck('name', 'id');
                             }
                             // Using the brand_user pivot table via the User's brands() relationship
@@ -103,15 +118,15 @@ class PriceEntryResource extends Resource
                         ->searchable()
                         ->preload()
                         ->required()
-                        ->disabled(fn (?\Illuminate\Database\Eloquent\Model $record) => $record !== null && !empty($record->crm_id) && !auth()->user()->hasRole('super_admin'))
-                        ->dehydrated(),
+                        ->disabled(fn (?\Illuminate\Database\Eloquent\Model $record): bool => $isOffersOnly() || ($record !== null && !empty($record->crm_id) && !auth()->user()?->hasRole('super_admin')))
+                        ->dehydrated(fn (): bool => ! $isOffersOnly()),
 
                     Forms\Components\TextInput::make('model_name')
                         ->label('Model Name')
                         ->maxLength(255)
                         ->required()
-                        ->disabled(fn (?\Illuminate\Database\Eloquent\Model $record) => $record !== null && !empty($record->crm_id) && !auth()->user()->hasRole('super_admin'))
-                        ->dehydrated(),
+                        ->disabled(fn (?\Illuminate\Database\Eloquent\Model $record): bool => $isOffersOnly() || ($record !== null && !empty($record->crm_id) && !auth()->user()?->hasRole('super_admin')))
+                        ->dehydrated(fn (): bool => ! $isOffersOnly()),
 
                     Forms\Components\TextInput::make('model_sales_code')
                         ->label('Sales Code')
@@ -122,11 +137,13 @@ class PriceEntryResource extends Resource
                             'unique'   => 'كود البيع (Sales Code) مسجّل بالفعل في قائمة الأسعار. يرجى تعديل السجل الموجود بدلاً من إضافة سجل مكرر.',
                             'required' => 'يرجى إدخال كود البيع (Sales Code).',
                         ])
-                        ->disabled(fn (?\Illuminate\Database\Eloquent\Model $record) => $record !== null && !empty($record->crm_id) && !auth()->user()->hasRole('super_admin'))
-                        ->helperText(fn (?\Illuminate\Database\Eloquent\Model $record) => ($record !== null && !empty($record->crm_id) && !auth()->user()->hasRole('super_admin'))
-                            ? 'مقفول لغير مدير النظام (Super Admin) لارتباط السيارة بالـ CRM.'
-                            : null)
-                        ->dehydrated(),
+                        ->disabled(fn (?\Illuminate\Database\Eloquent\Model $record): bool => $isOffersOnly() || ($record !== null && !empty($record->crm_id) && !auth()->user()?->hasRole('super_admin')))
+                        ->helperText(fn (?\Illuminate\Database\Eloquent\Model $record): ?string => $isOffersOnly()
+                            ? $viewOnlyNote
+                            : (($record !== null && !empty($record->crm_id) && !auth()->user()?->hasRole('super_admin'))
+                                ? 'مقفول لغير مدير النظام (Super Admin) لارتباط السيارة بالـ CRM.'
+                                : null))
+                        ->dehydrated(fn (): bool => ! $isOffersOnly()),
 
                     Forms\Components\TextInput::make('year')
                         ->label('Year')
@@ -134,13 +151,14 @@ class PriceEntryResource extends Resource
                         ->minValue(1900)
                         ->maxValue(2100)
                         ->nullable()
-                        ->disabled(fn (?\Illuminate\Database\Eloquent\Model $record) => $record !== null && !empty($record->crm_id) && !auth()->user()->hasRole('super_admin'))
-                        ->dehydrated(),
+                        ->disabled(fn (?\Illuminate\Database\Eloquent\Model $record): bool => $isOffersOnly() || ($record !== null && !empty($record->crm_id) && !auth()->user()?->hasRole('super_admin')))
+                        ->dehydrated(fn (): bool => ! $isOffersOnly()),
 
                 ])->columns(2),
 
             // ── Price Inputs ──────────────────────────────────────────────────
             Schemas\Components\Section::make('Pricing Inputs')
+                ->description(fn (): ?string => $isOffersOnly() ? $viewOnlyNote : null)
                 ->schema([
                     Forms\Components\Select::make('pricing_strategy')
                         ->label('Overprice Strategy')
@@ -150,6 +168,8 @@ class PriceEntryResource extends Resource
                         ])
                         ->default('standard')
                         ->required()
+                        ->disabled($isOffersOnly)
+                        ->dehydrated(fn (): bool => ! $isOffersOnly())
                         ->live()
                         ->afterStateUpdated(fn (Get $get, Set $set) => self::updateComputedPrices($get, $set)),
 
@@ -159,9 +179,11 @@ class PriceEntryResource extends Resource
                         ->numeric()
                         ->prefix('EGP')
                         ->minValue(0)
+                        ->disabled($isOffersOnly)
+                        ->dehydrated(fn (): bool => ! $isOffersOnly())
                         ->live(onBlur: true)
                         ->afterStateUpdated(fn (Get $get, Set $set) => self::updateComputedPrices($get, $set))
-                        ->helperText('Sourced from the CRM. Used as the 5% ceiling base.'),
+                        ->helperText(fn (): string => $isOffersOnly() ? $viewOnlyNote : 'Sourced from the CRM. Used as the 5% ceiling base.'),
 
                     Forms\Components\TextInput::make('execution_price')
                         ->label('total retail price')
@@ -169,21 +191,29 @@ class PriceEntryResource extends Resource
                         ->numeric()
                         ->prefix('EGP')
                         ->minValue(0)
+                        ->disabled($isOffersOnly)
+                        ->dehydrated(fn (): bool => ! $isOffersOnly())
                         ->live(onBlur: true)
                         ->afterStateUpdated(fn (Get $get, Set $set) => self::updateComputedPrices($get, $set))
-                        ->helperText('Enter the actual selling price. The engine will split it on save.'),
+                        ->helperText(fn (): string => $isOffersOnly() ? $viewOnlyNote : 'Enter the actual selling price. The engine will split it on save.'),
 
                 ])->columns(3),
 
             // ── Computed Fields (Read-only or Manual Override) ─────────────────
             Schemas\Components\Section::make('Computed Outputs (Auto-Calculated)')
-                ->description('These fields are computed automatically by the Pricing Engine when you save, unless Manual Override is enabled.')
+                ->description(fn (): string => $isOffersOnly()
+                    ? $viewOnlyNote
+                    : 'These fields are computed automatically by the Pricing Engine when you save, unless Manual Override is enabled.')
                 ->schema([
 
                     Forms\Components\Toggle::make('is_manual_override')
                         ->label('Enable Manual Override (تعديل يدوي للحسابات)')
-                        ->helperText('Enable to manually set retail price or 3M protection price without applying auto-calculated formulas.')
+                        ->helperText(fn (): string => $isOffersOnly()
+                            ? $viewOnlyNote
+                            : 'Enable to manually set retail price or 3M protection price without applying auto-calculated formulas.')
                         ->default(false)
+                        ->disabled($isOffersOnly)
+                        ->dehydrated(fn (): bool => ! $isOffersOnly())
                         ->live()
                         ->afterStateUpdated(function ($state, Get $get, Set $set) {
                             if (! $state) {
@@ -197,11 +227,13 @@ class PriceEntryResource extends Resource
                         ->prefix('EGP')
                         ->numeric()
                         ->minValue(0)
-                        ->disabled(fn (Get $get): bool => ! (bool) $get('is_manual_override'))
-                        ->dehydrated(fn (Get $get): bool => (bool) $get('is_manual_override'))
-                        ->helperText(fn (Get $get): string => (bool) $get('is_manual_override')
-                            ? 'Manual Override Active: enter custom retail price.'
-                            : '= MIN(execution_price, official_price × 1.05)'
+                        ->disabled(fn (Get $get): bool => $isOffersOnly() || ! (bool) $get('is_manual_override'))
+                        ->dehydrated(fn (Get $get): bool => ! $isOffersOnly() && (bool) $get('is_manual_override'))
+                        ->helperText(fn (Get $get): string => $isOffersOnly()
+                            ? $viewOnlyNote
+                            : ((bool) $get('is_manual_override')
+                                ? 'Manual Override Active: enter custom retail price.'
+                                : '= MIN(execution_price, official_price × 1.05)')
                         ),
 
                     Forms\Components\TextInput::make('protection_3m_price')
@@ -209,11 +241,13 @@ class PriceEntryResource extends Resource
                         ->prefix('EGP')
                         ->numeric()
                         ->minValue(0)
-                        ->disabled(fn (Get $get): bool => ! (bool) $get('is_manual_override'))
-                        ->dehydrated(fn (Get $get): bool => (bool) $get('is_manual_override'))
-                        ->helperText(fn (Get $get): string => (bool) $get('is_manual_override')
-                            ? 'Manual Override Active: enter custom 3M protection price.'
-                            : '= MAX(0, execution_price − official_price × 1.05)'
+                        ->disabled(fn (Get $get): bool => $isOffersOnly() || ! (bool) $get('is_manual_override'))
+                        ->dehydrated(fn (Get $get): bool => ! $isOffersOnly() && (bool) $get('is_manual_override'))
+                        ->helperText(fn (Get $get): string => $isOffersOnly()
+                            ? $viewOnlyNote
+                            : ((bool) $get('is_manual_override')
+                                ? 'Manual Override Active: enter custom 3M protection price.'
+                                : '= MAX(0, execution_price − official_price × 1.05)')
                         ),
 
                 ])->columns(2),
@@ -235,6 +269,9 @@ class PriceEntryResource extends Resource
                                             $set('id', $template->slug);
                                             $set('title', $template->name);
                                             $set('offer_type', $template->offer_type);
+                                            $set('price_basis', PriceEntry::normalizeOfferPriceBasis($template->price_basis ?? null) === PriceEntry::OFFER_BASIS_OFFICIAL
+                                                ? PriceEntry::OFFER_BASIS_OFFICIAL
+                                                : PriceEntry::OFFER_BASIS_EXECUTION);
                                             $set('value', $template->value);
                                         }
                                     }
@@ -253,6 +290,17 @@ class PriceEntryResource extends Resource
                                 ->readOnly()
                                 ->placeholder('e.g. 9% Installment Offer'),
 
+                            Forms\Components\Select::make('price_basis')
+                                ->label('Price Basis (حساب العرض على)')
+                                ->options(PriceEntry::OFFER_PRICE_BASIS_OPTIONS)
+                                ->default(PriceEntry::OFFER_BASIS_EXECUTION)
+                                ->formatStateUsing(fn (?string $state): string => PriceEntry::normalizeOfferPriceBasis($state) === PriceEntry::OFFER_BASIS_OFFICIAL
+                                    ? PriceEntry::OFFER_BASIS_OFFICIAL
+                                    : PriceEntry::OFFER_BASIS_EXECUTION)
+                                ->required()
+                                ->native(false)
+                                ->live(),
+
                             Forms\Components\Select::make('offer_type')
                                 ->options([
                                     'percentage' => 'Percentage (%)',
@@ -267,18 +315,25 @@ class PriceEntryResource extends Resource
                                 ->live(),
                             Forms\Components\Placeholder::make('calculated_price')
                                 ->label('Final Offer Price')
-                                ->content(function (\Filament\Schemas\Components\Utilities\Get $get) {
-                                    $execPrice = floatval($get('../../execution_price'));
-                                    $val = floatval($get('value'));
-                                    $type = $get('offer_type') ?? 'fixed';
-                                    
-                                    if ($type === 'percentage') {
-                                        $final = $execPrice + ($execPrice * ($val / 100));
-                                    } else {
-                                        $final = $execPrice + $val;
-                                    }
-                                    
-                                    return number_format($final, 2) . ' EGP';
+                                ->content(function (\Filament\Schemas\Components\Utilities\Get $get, ?PriceEntry $record) {
+                                    $official = $get('../../official_price');
+                                    $execution = $get('../../execution_price');
+                                    $maxSelling = $get('../../max_selling_price');
+
+                                    $computed = PriceEntry::computeOfferPrice(
+                                        officialPrice: (float) ($official ?? $record?->official_price ?? 0),
+                                        executionPrice: (float) ($execution ?? $record?->execution_price ?? 0),
+                                        offer: [
+                                            'price_basis' => $get('price_basis') ?? PriceEntry::OFFER_BASIS_EXECUTION,
+                                            'offer_type'  => $get('offer_type') ?? 'fixed',
+                                            'value'       => $get('value') ?? 0,
+                                        ],
+                                        maxSellingPrice: ($maxSelling ?? $record?->max_selling_price) !== null
+                                            ? (float) ($maxSelling ?? $record?->max_selling_price)
+                                            : null,
+                                    );
+
+                                    return number_format($computed['final_price'], 2) . ' EGP (' . PriceEntry::offerPriceBasisShortLabel($computed['price_basis']) . ': ' . number_format($computed['base_price'], 2) . ')';
                                 }),
 
                             Forms\Components\Toggle::make('is_active')
@@ -293,7 +348,9 @@ class PriceEntryResource extends Resource
                                 ->columnSpanFull(),
                         ])
                         ->columns(4)
-                        ->itemLabel(fn (array $state): ?string => $state['title'] ?? null)
+                        ->itemLabel(fn (array $state): ?string => ! empty($state['title'])
+                            ? ($state['title'] . ' — ' . PriceEntry::offerPriceBasisShortLabel($state['price_basis'] ?? null))
+                            : null)
                         ->collapsible()
                         ->defaultItems(0)
                         ->addActionLabel('Add Offer'),
@@ -301,6 +358,7 @@ class PriceEntryResource extends Resource
 
             // ── Hold Status ───────────────────────────────────────────────────
             Schemas\Components\Section::make('Availability')
+                ->description(fn (): ?string => $isOffersOnly() ? $viewOnlyNote : null)
                 ->schema([
                     Forms\Components\Select::make('hold_status')
                         ->label('Hold Status')
@@ -312,20 +370,28 @@ class PriceEntryResource extends Resource
                         ])
                         ->default('NO')
                         ->required()
-                        ->native(false),
+                        ->native(false)
+                        ->disabled($isOffersOnly)
+                        ->dehydrated(fn (): bool => ! $isOffersOnly())
+                        ->helperText(fn (): ?string => $isOffersOnly() ? $viewOnlyNote : null),
                 ]),
 
             // ── Additional Info ───────────────────────────────────────────────
             Schemas\Components\Section::make('Additional Information')
+                ->description(fn (): ?string => $isOffersOnly() ? $viewOnlyNote : null)
                 ->schema([
                     Forms\Components\Textarea::make('additional_info')
                         ->label('Custom Notes')
                         ->rows(3)
                         ->placeholder('Enter any additional notes for this car...')
+                        ->disabled($isOffersOnly)
+                        ->dehydrated(fn (): bool => ! $isOffersOnly())
                         ->columnSpanFull(),
                     Forms\Components\TextInput::make('warranty_info')
                         ->label('Warranty')
                         ->placeholder('e.g., 7 Years or 150,000 KM')
+                        ->disabled($isOffersOnly)
+                        ->dehydrated(fn (): bool => ! $isOffersOnly())
                         ->columnSpanFull(),
                     Forms\Components\FileUpload::make('brochure_pdf')
                         ->label('Brochure (PDF)')
@@ -335,12 +401,17 @@ class PriceEntryResource extends Resource
                         ->visibility('public')
                         ->preserveFilenames()
                         ->maxSize(51200)
+                        ->disabled($isOffersOnly)
+                        ->dehydrated(fn (): bool => ! $isOffersOnly())
+                        ->deletable(fn (): bool => ! $isOffersOnly())
                         ->columnSpanFull(),
                 ]),
 
             // ── Vehicle Photo Gallery ──────────────────────────────────────────
             Schemas\Components\Section::make('Vehicle Photo Gallery (معرض الصور)')
-                ->description('Upload multiple photos for this vehicle. All images are automatically compressed and converted to modern WebP format for fast loading on the Sales Portal.')
+                ->description(fn (): string => $isOffersOnly()
+                    ? $viewOnlyNote
+                    : 'Upload multiple photos for this vehicle. All images are automatically compressed and converted to modern WebP format for fast loading on the Sales Portal.')
                 ->collapsible()
                 ->schema([
                     Forms\Components\FileUpload::make('images')
@@ -350,13 +421,18 @@ class PriceEntryResource extends Resource
                         ->disk('public')
                         ->directory('car-gallery')
                         ->visibility('public')
-                        ->reorderable()
+                        ->reorderable(fn (): bool => ! $isOffersOnly())
+                        ->deletable(fn (): bool => ! $isOffersOnly())
+                        ->disabled($isOffersOnly)
+                        ->dehydrated(fn (): bool => ! $isOffersOnly())
                         ->appendFiles()
                         ->openable()
                         ->downloadable()
                         ->imageEditor()
                         ->maxSize(20480)
-                        ->helperText('Upload vehicle images (JPG, PNG, WebP). Files are automatically compressed and converted into .webp.')
+                        ->helperText(fn (): string => $isOffersOnly()
+                            ? $viewOnlyNote
+                            : 'Upload vehicle images (JPG, PNG, WebP). Files are automatically compressed and converted into .webp.')
                         ->columnSpanFull()
                         ->saveUploadedFileUsing(function (\Livewire\Features\SupportFileUploads\TemporaryUploadedFile $file): string {
                             return \App\Services\ImageWebpConverter::convertAndStore($file, 'car-gallery', 'public');
@@ -365,8 +441,14 @@ class PriceEntryResource extends Resource
 
             // ── Available Colors ──────────────────────────────────────────────
             Schemas\Components\Section::make('Available Colors')
+                ->description(fn (): ?string => $isOffersOnly() ? $viewOnlyNote : null)
                 ->schema([
                     Forms\Components\Repeater::make('available_colors')
+                        ->disabled($isOffersOnly)
+                        ->dehydrated(fn (): bool => ! $isOffersOnly())
+                        ->addable(fn (): bool => ! $isOffersOnly())
+                        ->deletable(fn (): bool => ! $isOffersOnly())
+                        ->reorderable(fn (): bool => ! $isOffersOnly())
                         ->schema(function () {
                             $colorMap = [
                                 'ابيض' => '#FFFFFF',
@@ -503,13 +585,19 @@ class PriceEntryResource extends Resource
                 Tables\Columns\IconColumn::make('conflict')
                     ->label('Conflict')
                     ->boolean()
-                    ->getStateUsing(function ($record) {
-                        return count($record->getConflictsWithCar($record->car)) > 0;
-                    })
+                    ->trueIcon('heroicon-o-exclamation-triangle')
+                    ->falseIcon('heroicon-o-check-circle')
+                    ->trueColor('warning')
+                    ->falseColor('success')
+                    ->getStateUsing(fn (PriceEntry $record): bool => $record->has_conflict)
+                    ->tooltip(fn (PriceEntry $record): string => $record->has_conflict
+                        ? 'CRM Conflict: ' . $record->conflict_summary
+                        : 'Synced / No Conflict')
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('crm_id')
                     ->label('CRM ID')
+                    ->getStateUsing(fn (PriceEntry $record): ?string => filled($record->crm_id) ? $record->crm_id : $record->car?->crm_id)
                     ->sortable()
                     ->searchable(),
 
@@ -535,6 +623,7 @@ class PriceEntryResource extends Resource
     ->type('number')
     ->sortable()
     ->rules(['required', 'numeric', 'min:0'])
+    ->disabled(fn (): bool => ! PriceEntryPolicy::canFullyUpdate(auth()->user()))
     ->toggleable(),
 
 Tables\Columns\TextInputColumn::make('execution_price')
@@ -542,6 +631,7 @@ Tables\Columns\TextInputColumn::make('execution_price')
     ->type('number')
     ->sortable()
     ->rules(['required', 'numeric', 'min:0'])
+    ->disabled(fn (): bool => ! PriceEntryPolicy::canFullyUpdate(auth()->user()))
     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('max_selling_price')
@@ -566,6 +656,7 @@ Tables\Columns\TextInputColumn::make('execution_price')
                         'Wishing List' => 'Wishing List',
                         'STOP'         => 'STOP',
                     ])
+                    ->disabled(fn (): bool => ! PriceEntryPolicy::canFullyUpdate(auth()->user()))
                     ->sortable()
                     ->toggleable(),
 
@@ -615,7 +706,8 @@ Tables\Columns\TextInputColumn::make('execution_price')
                 ImportAction::make()
                     ->importer(PriceEntryImporter::class)
                     ->label('Import from Excel/CSV')
-                    ->excel(),
+                    ->excel()
+                    ->visible(fn (): bool => PriceEntryPolicy::canFullyUpdate(auth()->user()) && (bool) auth()->user()?->can('Create:PriceEntry')),
 
                 \Filament\Actions\Action::make('export_excel')
                     ->label('Export to Excel')
@@ -633,6 +725,7 @@ Tables\Columns\TextInputColumn::make('execution_price')
                     ->label('Colors')
                     ->icon('heroicon-m-swatch')
                     ->color('info')
+                    ->visible(fn (): bool => PriceEntryPolicy::canFullyUpdate(auth()->user()))
                     ->fillForm(fn (PriceEntry $record): array => ['available_colors' => $record->available_colors ?? []])
                     ->form([
                         Forms\Components\Repeater::make('available_colors')
@@ -765,6 +858,7 @@ Tables\Columns\TextInputColumn::make('execution_price')
                     ->label('Offers')
                     ->icon('heroicon-m-ticket')
                     ->color('warning')
+                    ->visible(fn (): bool => PriceEntryPolicy::canUpdateDynamicOffers(auth()->user()))
                     ->fillForm(fn (PriceEntry $record): array => ['offers' => $record->offers ?? []])
                     ->form([
                         Forms\Components\Repeater::make('offers')
@@ -780,6 +874,9 @@ Tables\Columns\TextInputColumn::make('execution_price')
                                                 $set('id', $template->slug);
                                                 $set('title', $template->name);
                                                 $set('offer_type', $template->offer_type);
+                                                $set('price_basis', PriceEntry::normalizeOfferPriceBasis($template->price_basis ?? null) === PriceEntry::OFFER_BASIS_OFFICIAL
+                                                    ? PriceEntry::OFFER_BASIS_OFFICIAL
+                                                    : PriceEntry::OFFER_BASIS_EXECUTION);
                                                 $set('value', $template->value);
                                             }
                                         }
@@ -795,6 +892,16 @@ Tables\Columns\TextInputColumn::make('execution_price')
                                     ->label('Title')
                                     ->required()
                                     ->placeholder('e.g. 9% Installment Offer'),
+                                Forms\Components\Select::make('price_basis')
+                                    ->label('Price Basis (حساب العرض على)')
+                                    ->options(PriceEntry::OFFER_PRICE_BASIS_OPTIONS)
+                                    ->default(PriceEntry::OFFER_BASIS_EXECUTION)
+                                    ->formatStateUsing(fn (?string $state): string => PriceEntry::normalizeOfferPriceBasis($state) === PriceEntry::OFFER_BASIS_OFFICIAL
+                                        ? PriceEntry::OFFER_BASIS_OFFICIAL
+                                        : PriceEntry::OFFER_BASIS_EXECUTION)
+                                    ->required()
+                                    ->native(false)
+                                    ->live(),
                                 Forms\Components\Select::make('offer_type')
                                     ->options([
                                         'percentage' => 'Percentage (%)',
@@ -810,17 +917,18 @@ Tables\Columns\TextInputColumn::make('execution_price')
                                 Forms\Components\Placeholder::make('calculated_price')
                                     ->label('Final Offer Price')
                                     ->content(function (\Filament\Schemas\Components\Utilities\Get $get, ?\App\Models\PriceEntry $record) {
-                                        $execPrice = $record ? floatval($record->execution_price) : 0;
-                                        $val = floatval($get('value'));
-                                        $type = $get('offer_type') ?? 'fixed';
-                                        
-                                        if ($type === 'percentage') {
-                                            $final = $execPrice + ($execPrice * ($val / 100));
-                                        } else {
-                                            $final = $execPrice + $val;
-                                        }
-                                        
-                                        return number_format($final, 2) . ' EGP';
+                                        $computed = PriceEntry::computeOfferPrice(
+                                            officialPrice: $record ? (float) $record->official_price : 0.0,
+                                            executionPrice: $record ? (float) $record->execution_price : 0.0,
+                                            offer: [
+                                                'price_basis' => $get('price_basis') ?? PriceEntry::OFFER_BASIS_EXECUTION,
+                                                'offer_type'  => $get('offer_type') ?? 'fixed',
+                                                'value'       => $get('value') ?? 0,
+                                            ],
+                                            maxSellingPrice: ($record && $record->max_selling_price !== null) ? (float) $record->max_selling_price : null,
+                                        );
+
+                                        return number_format($computed['final_price'], 2) . ' EGP (' . PriceEntry::offerPriceBasisShortLabel($computed['price_basis']) . ': ' . number_format($computed['base_price'], 2) . ')';
                                     }),
                                 Forms\Components\Toggle::make('is_active')
                                     ->label('Active')
@@ -839,6 +947,7 @@ Tables\Columns\TextInputColumn::make('execution_price')
                             ->addActionLabel('Add Offer')
                     ])
                     ->action(function (PriceEntry $record, array $data): void {
+                        abort_unless(PriceEntryPolicy::canUpdateDynamicOffers(auth()->user()), 403);
                         $record->update(['offers' => $data['offers']]);
                     }),
 
@@ -847,7 +956,7 @@ Tables\Columns\TextInputColumn::make('execution_price')
                     ->icon('heroicon-o-exclamation-triangle')
                     ->color('danger')
                     ->visible(function (PriceEntry $record) {
-                        if (!auth()->user()->can('resolve_conflict_price_entry')) {
+                        if (! PriceEntryPolicy::canFullyUpdate(auth()->user()) || ! auth()->user()->can('resolve_conflict_price_entry')) {
                             return false;
                         }
                         
@@ -944,7 +1053,8 @@ Tables\Columns\TextInputColumn::make('execution_price')
                         'recordId' => $record->getKey(),
                     ])),
 
-                Actions\EditAction::make(),
+                Actions\EditAction::make()
+                    ->label(fn (): string => PriceEntryPolicy::isOffersOnlyUser(auth()->user()) ? 'Edit Offers' : 'Edit'),
                 Actions\DeleteAction::make(),
 
             ])

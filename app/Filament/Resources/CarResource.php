@@ -47,8 +47,8 @@ class CarResource extends Resource
         $query = parent::getEloquentQuery();
         $user = auth()->user();
 
-        // Bypass scoping for super admins
-        if ($user && $user->hasRole('super_admin')) {
+        // Bypass scoping for super admins or users with All Brands access
+        if ($user && ($user->hasRole('super_admin') || (method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess()))) {
             return $query;
         }
 
@@ -85,8 +85,9 @@ class CarResource extends Resource
                         name: 'brand',
                         titleAttribute: 'name',
                         modifyQueryUsing: function (Builder $query) {
-                            if (auth()->user()?->isBrandManager()) {
-                                $query->whereIn('id', auth()->user()->brands->pluck('id'));
+                            $user = auth()->user();
+                            if ($user && $user->isBrandManager() && ! $user->hasAllBrandsAccess()) {
+                                $query->whereIn('id', $user->brands->pluck('id'));
                             }
                         }
                     )

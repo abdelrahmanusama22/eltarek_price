@@ -32,10 +32,10 @@
                 
                 @foreach($activeOffers as $offer)
                     @php
-                        $execPrice = floatval($entry->execution_price);
-                        $val = floatval($offer['value'] ?? 0);
-                        $type = $offer['offer_type'] ?? 'fixed';
-                        $finalPrice = $type === 'percentage' ? $execPrice + ($execPrice * ($val / 100)) : $execPrice + $val;
+                        $offerBasis = \App\Models\PriceEntry::normalizeOfferPriceBasis($offer['price_basis'] ?? $offer['base_price_type'] ?? null);
+                        $offerBasisLabel = \App\Models\PriceEntry::offerPriceBasisShortLabel($offerBasis);
+                        $basePrice = $entry->resolveOfferBasePrice($offer);
+                        $finalPrice = $entry->calculateOfferPrice($offer);
                     @endphp
 <div class="bg-white rounded-xl shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 border border-red-100 overflow-hidden flex flex-col relative group">
     <!-- Hot Badge -->
@@ -52,14 +52,29 @@
             <img src="{{ Storage::url($entry->brand->logo) }}" alt="{{ $entry->brand->name }}" class="h-full object-contain opacity-20 group-hover:opacity-40 transition-opacity duration-300 absolute inset-0 m-auto">
         @endif
         <div class="relative z-10 text-center">
-            <h3 class="text-xl font-bold text-gray-900 leading-tight">{{ $entry->car?->model_sales_code ?? 'N/A' }}</h3>
+            <h3 class="text-xl font-bold text-gray-900 leading-tight">{{ $entry->model_sales_code ?? $entry->car?->model_sales_code ?? $entry->crm_id ?? 'N/A' }}</h3>
             <p class="text-xs font-semibold text-primary mt-1 uppercase tracking-wider">{{ $entry->brand?->name ?? 'Unknown Brand' }} • {{ $entry->year }}</p>
         </div>
     </div>
     
     <div class="p-6 flex-grow flex flex-col">
-        <!-- Offer Title -->
-        <h4 class="text-lg font-bold text-gray-900 mb-3 leading-snug">{{ $offer['title'] ?? 'Special Promotion' }}</h4>
+        <!-- Offer Title & Price Basis -->
+        <div class="mb-3 flex flex-col gap-1.5">
+            <h4 class="text-lg font-bold text-gray-900 leading-snug">{{ $offer['title'] ?? 'Special Promotion' }}</h4>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <span class="inline-flex items-center w-fit px-2.5 py-0.5 rounded-full text-[11px] font-semibold {{ $offerBasis === \App\Models\PriceEntry::OFFER_BASIS_OFFICIAL ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-gray-100 text-gray-600 border border-gray-200' }}">
+                    {{ $offerBasisLabel }}
+                </span>
+                @if($entry->has_conflict)
+                    <span
+                        title="CRM Conflict: {{ $entry->conflict_summary }}"
+                        class="inline-flex items-center gap-1 w-fit px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"
+                    >
+                        CRM Sync Review
+                    </span>
+                @endif
+            </div>
+        </div>
         
         <!-- Prices -->
         <div class="mb-4">
@@ -73,7 +88,7 @@
                     <span class="text-sm font-bold text-gray-500 mb-1">EGP</span>
                 </div>
                 <div class="text-sm text-gray-400 line-through">
-                    Was: {{ number_format($entry->execution_price, 2) }} EGP
+                    Was: {{ number_format($basePrice, 2) }} EGP
                 </div>
             @endif
         </div>
@@ -105,7 +120,7 @@
 
     <!-- Action Button -->
     <div class="px-6 py-4 bg-gray-50 border-t border-gray-100">
-        <a href="{{ route('sales.price', $entry->car_id) }}" class="w-full flex justify-center items-center px-4 py-2.5 border border-transparent text-sm font-bold rounded-lg shadow-sm text-white bg-gray-900 hover:bg-black focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900 transition-colors">
+        <a href="{{ $entry->sales_portal_url }}" class="w-full flex justify-center items-center px-4 py-2.5 border border-transparent text-sm font-bold rounded-lg shadow-sm text-white bg-gray-900 hover:bg-black focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900 transition-colors">
             View Vehicle Details
         </a>
     </div>

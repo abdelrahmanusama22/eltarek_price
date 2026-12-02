@@ -25,6 +25,7 @@ use HasRoles;
         'username',
         'password',
         'role',
+        'all_brands',
     ];
 
     /**
@@ -45,6 +46,7 @@ use HasRoles;
         return [
             'email_verified_at' => 'datetime',
             'password'          => 'hashed',
+            'all_brands'        => 'boolean',
         ];
     }
 
@@ -80,6 +82,28 @@ use HasRoles;
     public function isSales(): bool
     {
         return $this->hasRole('sales');
+    }
+
+    /**
+     * Whether this user is allowed to access ALL brands (super_admin or explicit all_brands flag).
+     */
+    public function hasAllBrandsAccess(): bool
+    {
+        return $this->hasRole('super_admin') || (bool) $this->all_brands;
+    }
+
+    /**
+     * Returns the list of brand IDs accessible by this user.
+     *
+     * @return array<int, int>
+     */
+    public function accessibleBrandIds(): array
+    {
+        if ($this->hasAllBrandsAccess()) {
+            return Brand::query()->pluck('id')->all();
+        }
+
+        return $this->brands()->pluck('brands.id')->all();
     }
 
 

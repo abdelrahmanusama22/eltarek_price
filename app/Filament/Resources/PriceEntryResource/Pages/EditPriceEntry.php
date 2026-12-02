@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\PriceEntryResource\Pages;
 
 use App\Filament\Resources\PriceEntryResource;
+use App\Policies\PriceEntryPolicy;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
 
@@ -19,17 +20,16 @@ class EditPriceEntry extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        $car = \App\Models\Car::firstOrCreate(
-            ['model_sales_code' => $data['model_sales_code']],
-            [
-                'brand_id' => $data['brand_id'],
-                'model_name' => $data['model_name'],
-                'year' => $data['year'] ?? null,
-            ]
-        );
+        // Server-side guard: offers-only users can ONLY persist changes to `offers`
+        if (PriceEntryPolicy::isOffersOnlyUser(auth()->user())) {
+            return [
+                'offers' => is_array($data['offers'] ?? null) ? $data['offers'] : [],
+            ];
+        }
 
-        $data['car_id'] = $car->id;
-        
+        $car = \App\Services\CrmPriceSyncService::resolveOrCreateCarSafely($data);
+        $data['car_id'] = $car?->id;
+
         return $data;
     }
 }

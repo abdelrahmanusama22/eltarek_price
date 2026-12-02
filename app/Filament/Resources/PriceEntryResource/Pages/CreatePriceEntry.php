@@ -11,17 +11,9 @@ class CreatePriceEntry extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $car = \App\Models\Car::firstOrCreate(
-            ['model_sales_code' => $data['model_sales_code']],
-            [
-                'brand_id' => $data['brand_id'],
-                'model_name' => $data['model_name'],
-                'year' => $data['year'] ?? null,
-            ]
-        );
+        $car = \App\Services\CrmPriceSyncService::resolveOrCreateCarSafely($data);
+        $data['car_id'] = $car?->id;
 
-        $data['car_id'] = $car->id;
-        
         return $data;
     }
 }

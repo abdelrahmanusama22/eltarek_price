@@ -24,5 +24,6 @@ Route::prefix('sales')->name('sales.')->group(function () {
         Route::get('/brand/{brand}', [\App\Http\Controllers\Sales\PortalController::class, 'showBrand'])->name('brand');
         Route::get('/brand/{brand}/model/{model_name}', [\App\Http\Controllers\Sales\PortalController::class, 'showModels'])->name('models');
         Route::get('/price/{car}', \App\Livewire\Sales\CarPriceDetail::class)->name('price');
+        Route::get('/price-entry/{priceEntry}', \App\Livewire\Sales\CarPriceDetail::class)->name('price-entry');
     });
 });

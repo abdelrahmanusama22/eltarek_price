@@ -14,6 +14,11 @@ class QuickFilter extends Component
     public $selectedBrand = null;
     public $selectedModelName = null;
 
+    public function mount($brands = null): void
+    {
+        $this->brands = $brands ?? Brand::orderBy('name', 'asc')->get();
+    }
+
     public function updatedSelectedBrand($value)
     {
         $this->selectedModelName = null;
@@ -22,9 +27,11 @@ class QuickFilter extends Component
     public function updatedSelectedModelName($value)
     {
         if ($value) {
-            $entry = PriceEntry::whereHas('car', function ($query) use ($value) {
-                $query->where('model_name', $value);
-            })->first();
+            $entry = PriceEntry::where('model_name', $value)
+                ->orWhereHas('car', function ($query) use ($value) {
+                    $query->where('model_name', $value);
+                })
+                ->first();
             
             if ($entry) {
                 $this->selectedBrand = $entry->brand_id;
@@ -41,8 +48,8 @@ class QuickFilter extends Component
         }
 
         $availableModelNames = $modelsQuery->get()
-            ->pluck('car.model_name')
-            ->filter() // remove nulls
+            ->map(fn (PriceEntry $entry): ?string => filled($entry->model_name) ? trim($entry->model_name) : (filled($entry->car?->model_name) ? trim($entry->car->model_name) : null))
+            ->filter()
             ->unique()
             ->sort()
             ->values()
@@ -52,9 +59,13 @@ class QuickFilter extends Component
         $displayBrands = collect($this->brands);
 
         if ($this->selectedModelName) {
+            $selectedModel = $this->selectedModelName;
             $resultsQuery = PriceEntry::whereIn('hold_status', ['NO', 'Wishing List'])
-                ->whereHas('car', function ($query) {
-                    $query->where('model_name', $this->selectedModelName);
+                ->where(function ($query) use ($selectedModel) {
+                    $query->where('model_name', $selectedModel)
+                        ->orWhereHas('car', function ($carQuery) use ($selectedModel) {
+                            $carQuery->where('model_name', $selectedModel);
+                        });
                 });
                 
             if ($this->selectedBrand) {
@@ -64,7 +75,7 @@ class QuickFilter extends Component
             $results = $resultsQuery->with(['car', 'brand'])
                 ->get()
                 ->sortBy(function ($entry) {
-                    return $entry->car->model_sales_code ?? '';
+                    return $entry->model_sales_code ?? $entry->car?->model_sales_code ?? '';
                 })
                 ->values();
         }

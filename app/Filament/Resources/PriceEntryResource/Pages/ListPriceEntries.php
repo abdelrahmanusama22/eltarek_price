@@ -61,6 +61,7 @@ class ListPriceEntries extends ListRecords
                 ->label('Manage Bulk Offers')
                 ->icon('heroicon-m-ticket')
                 ->color('info')
+                ->visible(fn (): bool => auth()->user()?->hasRole('super_admin') || (bool) auth()->user()?->can('ViewAny:BulkOffer'))
                 ->url(\App\Filament\Resources\BulkOfferResource::getUrl('index')),
         ];
     }

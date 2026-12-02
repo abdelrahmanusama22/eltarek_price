@@ -11,15 +11,61 @@ use Illuminate\Auth\Access\HandlesAuthorization;
 class PriceEntryPolicy
 {
     use HandlesAuthorization;
-    
+
+    public const PERMISSION_UPDATE_DYNAMIC_OFFERS = 'UpdateDynamicOffers:PriceEntry';
+
+    public const ROLE_DYNAMIC_OFFERS_EDITOR = 'Dynamic Offers Editor';
+
+    /**
+     * Whether the user has full edit privileges on PriceEntry records.
+     */
+    public static function canFullyUpdate(?AuthUser $authUser): bool
+    {
+        if (! $authUser) {
+            return false;
+        }
+
+        if (method_exists($authUser, 'hasRole') && $authUser->hasRole('super_admin')) {
+            return true;
+        }
+
+        return $authUser->can('Update:PriceEntry');
+    }
+
+    /**
+     * Whether the user can manage the Dynamic Offers section (full editor or offers-only role).
+     */
+    public static function canUpdateDynamicOffers(?AuthUser $authUser): bool
+    {
+        if (! $authUser) {
+            return false;
+        }
+
+        return self::canFullyUpdate($authUser) || $authUser->can(self::PERMISSION_UPDATE_DYNAMIC_OFFERS);
+    }
+
+    /**
+     * Whether the user is restricted to editing ONLY the Dynamic Offers section.
+     */
+    public static function isOffersOnlyUser(?AuthUser $authUser): bool
+    {
+        if (! $authUser) {
+            return false;
+        }
+
+        return ! self::canFullyUpdate($authUser) && $authUser->can(self::PERMISSION_UPDATE_DYNAMIC_OFFERS);
+    }
+
     public function viewAny(AuthUser $authUser): bool
     {
-        return $authUser->can('ViewAny:PriceEntry');
+        return $authUser->can('ViewAny:PriceEntry')
+            || $authUser->can(self::PERMISSION_UPDATE_DYNAMIC_OFFERS);
     }
 
     public function view(AuthUser $authUser, PriceEntry $priceEntry): bool
     {
-        return $authUser->can('View:PriceEntry');
+        return $authUser->can('View:PriceEntry')
+            || $authUser->can(self::PERMISSION_UPDATE_DYNAMIC_OFFERS);
     }
 
     public function create(AuthUser $authUser): bool
@@ -29,7 +75,13 @@ class PriceEntryPolicy
 
     public function update(AuthUser $authUser, PriceEntry $priceEntry): bool
     {
-        return $authUser->can('Update:PriceEntry');
+        return $authUser->can('Update:PriceEntry')
+            || $authUser->can(self::PERMISSION_UPDATE_DYNAMIC_OFFERS);
+    }
+
+    public function updateDynamicOffers(AuthUser $authUser, PriceEntry $priceEntry): bool
+    {
+        return self::canUpdateDynamicOffers($authUser);
     }
 
     public function delete(AuthUser $authUser, PriceEntry $priceEntry): bool

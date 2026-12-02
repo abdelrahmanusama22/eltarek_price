@@ -5,14 +5,18 @@
             <li class="inline-flex items-center">
                 <a href="{{ route('sales.dashboard') }}" class="hover:text-primary transition-colors">Brands</a>
             </li>
-            <li><span class="mx-2 text-gray-400">/</span></li>
-            <li class="inline-flex items-center">
-                <a href="{{ route('sales.brand', $car->brand) }}" class="hover:text-primary transition-colors">{{ $car->brand->name }}</a>
-            </li>
-            <li><span class="mx-2 text-gray-400">/</span></li>
-            <li class="inline-flex items-center">
-                <a href="{{ route('sales.models', ['brand' => $car->brand_id, 'model_name' => $car->model_name]) }}" class="hover:text-primary transition-colors">{{ $car->model_name }}</a>
-            </li>
+            @if($car->brand)
+                <li><span class="mx-2 text-gray-400">/</span></li>
+                <li class="inline-flex items-center">
+                    <a href="{{ route('sales.brand', $car->brand) }}" class="hover:text-primary transition-colors">{{ $car->brand->name }}</a>
+                </li>
+                @if(filled($car->model_name))
+                    <li><span class="mx-2 text-gray-400">/</span></li>
+                    <li class="inline-flex items-center">
+                        <a href="{{ route('sales.models', ['brand' => $car->brand_id, 'model_name' => $car->model_name]) }}" class="hover:text-primary transition-colors">{{ $car->model_name }}</a>
+                    </li>
+                @endif
+            @endif
             <li><span class="mx-2 text-gray-400">/</span></li>
             <li class="text-gray-900 font-semibold" aria-current="page">
                 {{ $car->model_sales_code }}
@@ -24,8 +28,21 @@
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden mb-8 transition-all duration-300">
         <div class="bg-primary px-8 py-8 sm:py-12 flex flex-col sm:flex-row items-center justify-between gap-6">
             <div>
-                <h1 class="text-3xl sm:text-4xl font-bold text-white tracking-tight">{{ $car->model_sales_code }}</h1>
-                <p class="text-red-100 mt-2 text-lg font-medium">{{ $car->brand->name }} &bull; {{ $car->model_name }} &bull; {{ $car->year }}</p>
+                <div class="flex flex-wrap items-center gap-3">
+                    <h1 class="text-3xl sm:text-4xl font-bold text-white tracking-tight">{{ $car->model_sales_code }}</h1>
+                    @if($car->priceEntry && $car->priceEntry->has_conflict)
+                        <span
+                            title="CRM Conflict: {{ $car->priceEntry->conflict_summary }}"
+                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 shadow-sm"
+                        >
+                            <svg class="w-3.5 h-3.5 text-amber-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                            </svg>
+                            CRM Sync Review
+                        </span>
+                    @endif
+                </div>
+                <p class="text-red-100 mt-2 text-lg font-medium">{{ $car->brand?->name ?? 'N/A' }} &bull; {{ $car->model_name }} &bull; {{ $car->year }}</p>
                 @if($car->priceEntry && $car->priceEntry->updated_at)
                 <div class="flex items-center gap-1.5 mt-3 text-sm text-white/80">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -47,7 +64,7 @@
                 @if($car->priceEntry && $car->priceEntry->hold_status !== 'Wishing List')
                 <div class="mt-4">
                     <a
-                        href="{{ route('sales.cashback-calculator', ['car' => $car->id]) }}"
+                        href="{{ $car->exists ? route('sales.cashback-calculator', ['car' => $car->id]) : route('sales.cashback-calculator', ['price_entry' => $car->priceEntry->id]) }}"
                         class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-primary hover:bg-red-50 font-bold text-sm shadow-sm transition-all"
                     >
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -337,18 +354,19 @@
                                         <svg class="w-5 h-5 text-primary shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                                         </svg>
-                                        <div class="flex-grow flex justify-between items-center">
-                                            <span class="font-bold text-gray-900">{{ $offer['title'] ?? 'Special Offer' }}</span>
+                                        <div class="flex-grow flex justify-between items-start gap-2">
                                             @php
-                                                $calcValue = $offer['value'] ?? 0;
-                                                $finalOfferPrice = $car->priceEntry->execution_price;
-                                                if (($offer['offer_type'] ?? 'fixed') === 'percentage') {
-                                                    $finalOfferPrice += ($car->priceEntry->execution_price * ($calcValue / 100));
-                                                } else {
-                                                    $finalOfferPrice += $calcValue;
-                                                }
+                                                $offerBasis = \App\Models\PriceEntry::normalizeOfferPriceBasis($offer['price_basis'] ?? $offer['base_price_type'] ?? null);
+                                                $offerBasisLabel = \App\Models\PriceEntry::offerPriceBasisShortLabel($offerBasis);
+                                                $finalOfferPrice = $car->priceEntry->calculateOfferPrice($offer);
                                             @endphp
-                                            <span class="font-bold text-primary">
+                                            <div class="flex flex-col gap-1">
+                                                <span class="font-bold text-gray-900">{{ $offer['title'] ?? 'Special Offer' }}</span>
+                                                <span class="inline-flex items-center w-fit px-2 py-0.5 rounded-full text-[11px] font-semibold {{ $offerBasis === \App\Models\PriceEntry::OFFER_BASIS_OFFICIAL ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-gray-100 text-gray-600 border border-gray-200' }}">
+                                                    {{ $offerBasisLabel }}
+                                                </span>
+                                            </div>
+                                            <span class="font-bold text-primary shrink-0">
                                                 @if($car->priceEntry->hold_status === 'Wishing List')
                                                     <span class="italic text-gray-500 text-sm">Wishing List</span>
                                                 @else

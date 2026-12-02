@@ -19,6 +19,7 @@ class CashbackCalculatorPage extends Component
     public function mount(Request $request): void
     {
         $carId = $request->integer('car') ?: null;
+        $priceEntryId = $request->integer('price_entry') ?: null;
 
         if ($carId) {
             $car = Car::with(['brand', 'priceEntry'])->find($carId);
@@ -41,6 +42,26 @@ class CashbackCalculatorPage extends Component
                     if ($resolvedPrice > 0) {
                         $this->initialCarPrice = (float) CashbackCalculator::vbaRound($resolvedPrice);
                     }
+                }
+            }
+        } elseif ($priceEntryId) {
+            $entry = PriceEntry::with(['brand', 'car'])->find($priceEntryId);
+
+            if ($entry) {
+                $this->selectedCarId = $entry->car?->id ?? $entry->id;
+                $this->initialVehicleLabel = trim(implode(' • ', array_filter([
+                    $entry->brand?->name,
+                    $entry->model_name ?? $entry->car?->model_name,
+                    $entry->model_sales_code ?? $entry->car?->model_sales_code,
+                    $entry->year ?? $entry->car?->year,
+                ])));
+
+                $resolvedPrice = $entry->total_price > 0
+                    ? (float) $entry->total_price
+                    : (float) $entry->execution_price;
+
+                if ($resolvedPrice > 0) {
+                    $this->initialCarPrice = (float) CashbackCalculator::vbaRound($resolvedPrice);
                 }
             }
         }
