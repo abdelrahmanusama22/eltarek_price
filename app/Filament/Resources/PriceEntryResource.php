@@ -85,11 +85,12 @@ class PriceEntryResource extends Resource
         return $form->schema([
 
             // ── Offers-Only Role Notice ───────────────────────────────────────
-            Schemas\Components\Section::make('صلاحية تعديل العروض الديناميكية فقط (Dynamic Offers Only)')
+            Schemas\Components\Callout::make('صلاحية تعديل العروض الديناميكية فقط (Dynamic Offers Only)')
                 ->description('جميع بيانات السيارة والأسعار وحالة التوفر والألوان للعرض فقط ولا يمكن تعديلها لدورك الحالي. يمكنك الإضافة أو التعديل فقط في قسم العروض الديناميكية (Dynamic Offers).')
                 ->icon('heroicon-o-lock-closed')
-                ->visible($isOffersOnly)
-                ->schema([]),
+                ->warning()
+                ->columnSpanFull()
+                ->visible($isOffersOnly),
 
             // ── Core Pricing Section ──────────────────────────────────────────
             Schemas\Components\Section::make('Price Entry')
@@ -104,12 +105,16 @@ class PriceEntryResource extends Resource
                         ->dehydrated(fn (): bool => ! $isOffersOnly()),
                     Forms\Components\Select::make('brand_id')
                         ->label('Brand')
-                        ->options(function () {
+                        ->options(function () use ($isOffersOnly) {
                             $user = auth()->user();
                             if (!$user) {
                                 return [];
                             }
-                            if ($user->hasRole('super_admin') || (method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess())) {
+                            if (
+                                $isOffersOnly()
+                                || $user->hasRole('super_admin')
+                                || (method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess())
+                            ) {
                                 return \App\Models\Brand::pluck('name', 'id');
                             }
                             // Using the brand_user pivot table via the User's brands() relationship

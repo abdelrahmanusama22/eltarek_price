@@ -659,6 +659,14 @@
                 return Math.round(scaled);
             },
 
+            // Floor cashback down to the nearest multiple of 100 EGP (clamping <= 0 to 0)
+            // Mirrors App\Services\CashbackCalculator::floorCashback() 100%
+            floorCashback(value) {
+                if (!Number.isFinite(value) || value <= 0) return 0;
+                const normalized = Math.round(value * 1e6) / 1e6;
+                return Math.floor(normalized / 100) * 100;
+            },
+
             // Convert Arabic-Indic (٠-٩) and Persian (۰-۹) digits to ASCII 0-9
             normalizeDigits(raw) {
                 return String(raw ?? '')
@@ -832,13 +840,13 @@
                 const i23 = i20 - i22;
                 const h23 = this.vbaRound(i23);
 
-                // 4. Cashback Value: H23 * r * (1 - r)
+                // 4. Cashback Value: floor-to-100(H23 * r * (1 - r))
                 const h24 = this.parseNum(this.cashbackPctInput) / 100;
                 const i24 = h23 * h24;
                 const i25 = i24 * h24;
-                const h25 = i24 - i25;
+                const h25 = this.floorCashback(i24 - i25);
 
-                // 5. Finance Amount (exact VBA H24 == 0 branching)
+                // 5. Finance Amount (exact VBA H24 == 0 branching, using floored cashback)
                 const financeVal = (h24 === 0) ? h23 : (i20 - h25);
 
                 // 6. Invoice Car Price
@@ -874,7 +882,7 @@
                     code_fees: this.vbaRound(h22),
                     total_fees: this.vbaRound(i22),
                     net_after_fees: h23,
-                    cashback_value: this.vbaRound(h25),
+                    cashback_value: h25,
                     finance_amount: this.vbaRound(financeVal),
                     invoice_price: this.vbaRound(totalInvoice),
                     total_interest: totalInterest,

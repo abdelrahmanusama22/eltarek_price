@@ -21,6 +21,9 @@ class CashbackCalculator
     /** Rounding mode matching Excel VBA Round() (round-half-to-even). */
     public const ROUNDING_MODE = PHP_ROUND_HALF_EVEN;
 
+    /** Cashback amount is always floored down to the nearest multiple of 100 EGP. */
+    public const CASHBACK_FLOOR_STEP = 100;
+
     /** Months in a year used for flat annual interest calculation. */
     public const MONTHS_PER_YEAR = 12;
 
@@ -42,6 +45,23 @@ class CashbackCalculator
     public static function vbaRound(float $value): int
     {
         return (int) round($value, 0, self::ROUNDING_MODE);
+    }
+
+    /**
+     * Floor a cashback amount down to the nearest multiple of 100 EGP,
+     * clamping zero/negative values safely to 0.
+     * Examples: 33,202 -> 33,200 | 33,399 -> 33,300 | 99 -> 0 | -50 -> 0.
+     */
+    public static function floorCashback(float $value): int
+    {
+        if (! is_finite($value) || $value <= 0.0) {
+            return 0;
+        }
+
+        // Normalize IEEE-754 representation drift before flooring (e.g. 37999.99999999999 -> 38000)
+        $normalized = round($value, 6);
+
+        return (int) (floor($normalized / self::CASHBACK_FLOOR_STEP) * self::CASHBACK_FLOOR_STEP);
     }
 
     /**
@@ -127,13 +147,13 @@ class CashbackCalculator
         $i23 = $i20 - $i22;
         $h23 = (float) self::vbaRound($i23);
 
-        // 4. Cashback Value: I24 = H23 * H24; I25 = I24 * H24; H25 = I24 - I25
+        // 4. Cashback Value: I24 = H23 * H24; I25 = I24 * H24; H25 = floor-to-100(I24 - I25)
         $h24 = $cashbackPercent / 100;
         $i24 = $h23 * $h24;
         $i25 = $i24 * $h24;
-        $h25 = $i24 - $i25;
+        $h25 = (float) self::floorCashback($i24 - $i25);
 
-        // 5. Finance / Loan Amount (exact VBA H24 == 0 branching)
+        // 5. Finance / Loan Amount (exact VBA H24 == 0 branching, using floored cashback)
         $financeVal = ($h24 == 0.0)
             ? $h23
             : ($i20 - $h25);
@@ -172,7 +192,7 @@ class CashbackCalculator
             'code_fees'            => self::vbaRound($h22),
             'total_fees'           => self::vbaRound($i22),
             'net_after_fees'       => (int) $h23,                     // Label13
-            'cashback_value'       => self::vbaRound($h25),           // TextBox5
+            'cashback_value'       => (int) $h25,                     // TextBox5 (floored to 100)
             'finance_amount'       => self::vbaRound($financeVal),    // TextBox6
             'invoice_price'        => self::vbaRound($totalInvoice),  // TextBox7
             'total_interest'       => $totalInterest,

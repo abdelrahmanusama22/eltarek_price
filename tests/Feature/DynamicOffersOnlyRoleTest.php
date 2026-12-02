@@ -114,10 +114,28 @@ class DynamicOffersOnlyRoleTest extends TestCase
         Livewire::test(EditPriceEntry::class, ['record' => $this->entry->getKey()])
             ->assertOk()
             ->assertSee('صلاحية تعديل العروض الديناميكية فقط')
+            ->assertSee('Price Entry')
+            ->assertSee('CRM ID')
+            ->assertSee('Model Name')
+            ->assertSee('Sales Code')
+            ->assertSee('Audi')
+            ->assertFormSet([
+                'crm_id'           => 'CRM-OFFER-TEST-1',
+                'brand_id'         => $this->brand->id,
+                'model_name'       => 'A5',
+                'model_sales_code' => 'AUDI-A5-2026',
+                'year'             => 2026,
+            ])
+            ->assertFormFieldIsVisible('crm_id')
+            ->assertFormFieldIsVisible('brand_id')
+            ->assertFormFieldIsVisible('model_name')
+            ->assertFormFieldIsVisible('model_sales_code')
+            ->assertFormFieldIsVisible('year')
             ->assertFormFieldIsDisabled('crm_id')
             ->assertFormFieldIsDisabled('brand_id')
             ->assertFormFieldIsDisabled('model_name')
             ->assertFormFieldIsDisabled('model_sales_code')
+            ->assertFormFieldIsDisabled('year')
             ->assertFormFieldIsDisabled('official_price')
             ->assertFormFieldIsDisabled('execution_price')
             ->assertFormFieldIsDisabled('pricing_strategy')
