@@ -145,7 +145,8 @@ class BulkOfferResource extends Resource
                         ->multiple()
                         ->searchable()
                         ->preload()
-                        ->options(\App\Models\Brand::orderBy('name')->pluck('name', 'id'))
+                        ->live()
+                        ->options(fn (): array => Brand::orderBy('name')->pluck('name', 'id')->all())
                         ->visible(fn (\Filament\Schemas\Components\Utilities\Get $get) => $get('scope') === 'brands')
                         ->required(fn (\Filament\Schemas\Components\Utilities\Get $get) => $get('scope') === 'brands')
                         ->columnSpanFull(),
@@ -155,7 +156,14 @@ class BulkOfferResource extends Resource
                         ->multiple()
                         ->searchable()
                         ->preload()
-                        ->options(\App\Models\Car::select('model_name')->distinct()->whereNotNull('model_name')->orderBy('model_name')->pluck('model_name', 'model_name'))
+                        ->optionsLimit(500)
+                        ->options(fn (?array $state): array => static::getModelOptions(preserveValues: $state))
+                        ->getSearchResultsUsing(fn (string $search): array => static::getModelOptions(search: $search))
+                        ->getOptionLabelsUsing(fn (array $values): array => static::resolveModelOptionLabels($values))
+                        ->dehydrateStateUsing(fn (?array $state): array => static::normalizeModelState($state))
+                        ->validationMessages([
+                            'in' => 'أحد الطرازات المختارة غير موجود في قائمة السيارات الحالية.',
+                        ])
                         ->visible(fn (\Filament\Schemas\Components\Utilities\Get $get) => $get('scope') === 'models')
                         ->required(fn (\Filament\Schemas\Components\Utilities\Get $get) => $get('scope') === 'models')
                         ->columnSpanFull(),
@@ -166,7 +174,7 @@ class BulkOfferResource extends Resource
                         ->multiple()
                         ->searchable()
                         ->preload()
-                        ->options(\App\Models\Brand::orderBy('name')->pluck('name', 'id'))
+                        ->options(fn (): array => Brand::orderBy('name')->pluck('name', 'id')->all())
                         ->nullable()
                         ->columnSpan(1),
 
@@ -176,7 +184,20 @@ class BulkOfferResource extends Resource
                         ->multiple()
                         ->searchable()
                         ->preload()
-                        ->options(\App\Models\Car::select('model_name')->distinct()->whereNotNull('model_name')->orderBy('model_name')->pluck('model_name', 'model_name'))
+                        ->optionsLimit(500)
+                        ->options(fn (\Filament\Schemas\Components\Utilities\Get $get, ?array $state): array => static::getModelOptions(
+                            onlyBrandIds: $get('scope') === 'brands' ? array_filter((array) $get('brands')) : null,
+                            preserveValues: $state,
+                        ))
+                        ->getSearchResultsUsing(fn (string $search, \Filament\Schemas\Components\Utilities\Get $get): array => static::getModelOptions(
+                            search: $search,
+                            onlyBrandIds: $get('scope') === 'brands' ? array_filter((array) $get('brands')) : null,
+                        ))
+                        ->getOptionLabelsUsing(fn (array $values): array => static::resolveModelOptionLabels($values))
+                        ->dehydrateStateUsing(fn (?array $state): array => static::normalizeModelState($state))
+                        ->validationMessages([
+                            'in' => 'أحد الطرازات المستثناة غير موجود في قائمة السيارات الحالية.',
+                        ])
                         ->nullable()
                         ->columnSpan(1),
                 ])->columns(2),
@@ -371,5 +392,132 @@ class BulkOfferResource extends Resource
         return [
             'index' => Pages\ListBulkOffers::route('/'),
         ];
+    }
+
+    /**
+     * Collects all valid model_name options across both `cars` and `price_entries`,
+     * preserving exact case variants (avoiding MySQL case-insensitive DISTINCT drops)
+     * and annotating each label with its brand name when available.
+     *
+     * @param  array<int|string>|null  $onlyBrandIds
+     * @param  array<int|string>|null  $preserveValues
+     * @return array<string, string>
+     */
+    public static function getModelOptions(
+        ?string $search = null,
+        ?array $onlyBrandIds = null,
+        ?array $preserveValues = null,
+    ): array {
+        $brandNames = Brand::pluck('name', 'id')->all();
+        $models = [];
+
+        $carQuery = Car::query()
+            ->select(['model_name', 'brand_id'])
+            ->whereNotNull('model_name')
+            ->where('model_name', '!=', '');
+
+        $priceQuery = \App\Models\PriceEntry::query()
+            ->select(['model_name', 'brand_id'])
+            ->whereNotNull('model_name')
+            ->where('model_name', '!=', '');
+
+        if (! empty($onlyBrandIds)) {
+            $carQuery->whereIn('brand_id', $onlyBrandIds);
+            $priceQuery->whereIn('brand_id', $onlyBrandIds);
+        }
+
+        foreach ([$carQuery->get(), $priceQuery->get()] as $rows) {
+            foreach ($rows as $row) {
+                $name = trim((string) $row->model_name);
+                if ($name === '') {
+                    continue;
+                }
+
+                $brandName = $brandNames[$row->brand_id] ?? null;
+                $label = $brandName ? "{$name} ({$brandName})" : $name;
+
+                if (! isset($models[$name])) {
+                    $models[$name] = $label;
+                }
+            }
+        }
+
+        // Preserve any currently selected values (e.g. when editing an existing offer)
+        if (! empty($preserveValues)) {
+            $preservedLabels = static::resolveModelOptionLabels($preserveValues);
+            foreach ($preservedLabels as $key => $label) {
+                if (! isset($models[$key])) {
+                    $models[$key] = $label;
+                }
+            }
+        }
+
+        if ($search !== null && trim($search) !== '') {
+            $needle = mb_strtolower(trim($search));
+            $models = array_filter(
+                $models,
+                static fn (string $label, int|string $key): bool => str_contains(mb_strtolower($label), $needle)
+                    || str_contains(mb_strtolower((string) $key), $needle),
+                ARRAY_FILTER_USE_BOTH,
+            );
+        }
+
+        natcasesort($models);
+
+        return $models;
+    }
+
+    /**
+     * Resolves display labels for selected model values (used by Filament's Select
+     * hydration AND validation). Matches against all models in `cars` and `price_entries`
+     * regardless of brand filter or case-insensitive MySQL DISTINCT collisions.
+     *
+     * @param  array<int|string>  $values
+     * @return array<string, string>
+     */
+    public static function resolveModelOptionLabels(array $values): array
+    {
+        $cleanValues = static::normalizeModelState($values);
+        if (empty($cleanValues)) {
+            return [];
+        }
+
+        $allOptions = static::getModelOptions();
+
+        // Build case-insensitive lookup so valid variants (e.g. "Arona" / "ARONA") resolve cleanly
+        $lowerLookup = [];
+        foreach ($allOptions as $key => $label) {
+            $lowerLookup[mb_strtolower((string) $key)] = $label;
+        }
+
+        $resolved = [];
+        foreach ($cleanValues as $val) {
+            if (isset($allOptions[$val])) {
+                $resolved[$val] = $allOptions[$val];
+            } elseif (isset($lowerLookup[mb_strtolower($val)])) {
+                $resolved[$val] = $lowerLookup[mb_strtolower($val)];
+            }
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * Normalizes selected model names to clean unique strings (prevents PHP int casting
+     * issues on numeric model names like "2008", "3008", "5008").
+     *
+     * @param  array<int|string>|null  $state
+     * @return array<int, string>
+     */
+    public static function normalizeModelState(?array $state): array
+    {
+        if (empty($state)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(
+            array_map(static fn (mixed $v): string => trim((string) $v), $state),
+            static fn (string $v): bool => $v !== '',
+        )));
     }
 }

@@ -67,9 +67,18 @@ class BulkOffer extends Model
         if ($this->scope === 'brands' && !empty($this->brands)) {
             $query->whereIn('brand_id', (array) $this->brands);
         } elseif ($this->scope === 'models' && !empty($this->models)) {
-            $query->whereHas('car', function ($q) {
-                $q->whereIn('model_name', (array) $this->models);
-            });
+            $targetModels = array_values(array_filter(
+                array_map(static fn ($m): string => trim((string) $m), (array) $this->models),
+                static fn (string $m): bool => $m !== '',
+            ));
+            if (!empty($targetModels)) {
+                $query->where(function ($q) use ($targetModels) {
+                    $q->whereIn('model_name', $targetModels)
+                      ->orWhereHas('car', function ($carQuery) use ($targetModels) {
+                          $carQuery->whereIn('model_name', $targetModels);
+                      });
+                });
+            }
         }
 
         // 2. Strict Exclusions: Brands
@@ -82,7 +91,10 @@ class BulkOffer extends Model
 
         // 3. Strict Exclusions: Models
         if (!empty($this->exclude_models)) {
-            $excludeModels = array_filter((array) $this->exclude_models);
+            $excludeModels = array_values(array_filter(
+                array_map(static fn ($m): string => trim((string) $m), (array) $this->exclude_models),
+                static fn (string $m): bool => $m !== '',
+            ));
             if (!empty($excludeModels)) {
                 $query->where(function ($q) use ($excludeModels) {
                     $q->whereNull('model_name')
