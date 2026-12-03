@@ -213,6 +213,28 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Effective Down Payment Banner when Admin/Code Fees are added -->
+                <div
+                    x-show="result.has_result && result.total_fees > 0"
+                    x-cloak
+                    class="rounded-xl bg-amber-50/90 border border-amber-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs"
+                >
+                    <div class="text-amber-900">
+                        <span class="font-bold">إجمالي المقدم المستحق (شامل المصاريف):</span>
+                        <span class="block text-[11px] text-amber-800/90 mt-0.5">
+                            المقدم الأساسي (<span dir="ltr" class="font-semibold" x-text="formatInt(result.base_down_payment_value)"></span>)
+                            + المصاريف (<span dir="ltr" class="font-semibold" x-text="formatInt(result.total_fees)"></span>)
+                        </span>
+                    </div>
+                    <div class="shrink-0 text-left" dir="ltr">
+                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-extrabold text-sm tabular-nums">
+                            <span x-text="formatInt(result.down_payment_value)"></span>
+                            <span class="text-[11px] font-semibold text-amber-700">EGP</span>
+                            <span class="text-[11px] font-semibold text-amber-600" x-text="'(' + formatPercentDisplay(result.down_payment_percent) + '%)'"></span>
+                        </span>
+                    </div>
+                </div>
             </div>
 
             <!-- 3. Cashback & Fees -->
@@ -452,6 +474,14 @@
 
                             <!-- Detailed Breakdown Rows -->
                             <dl class="divide-y divide-gray-100 text-sm border-t border-gray-100 pt-2">
+                                <div class="py-2.5 flex items-center justify-between gap-2">
+                                    <dt class="text-gray-700 font-semibold">
+                                        <span x-text="result.total_fees > 0 ? 'إجمالي المقدم (شامل المصاريف)' : 'قيمة المقدم'"></span>
+                                        <span class="text-xs font-normal text-gray-400" x-text="'(' + formatPercentDisplay(result.down_payment_percent) + '%)'"></span>
+                                    </dt>
+                                    <dd class="font-extrabold text-gray-900 tabular-nums" dir="ltr" x-text="formatInt(result.down_payment_value) + ' EGP'"></dd>
+                                </div>
+
                                 <div class="py-2.5 flex items-center justify-between gap-2">
                                     <dt class="text-gray-600 font-medium">قيمة التمويل <span class="text-xs text-gray-400">(Finance Amount)</span></dt>
                                     <dd class="font-bold text-gray-900 tabular-nums" dir="ltr" x-text="formatInt(result.finance_amount) + ' EGP'"></dd>
@@ -802,13 +832,15 @@
                 return Math.floor(this.parseNum(this.monthsInput));
             },
 
-            // Mirrors App\Services\CashbackCalculator::calculate() & VBA UserForm1 100%
+            // Mirrors App\Services\CashbackCalculator::calculate() 100%
             get result() {
                 const carPrice = this.parseNum(this.carPriceInput);
                 if (carPrice <= 0) {
                     return {
                         has_result: false,
                         car_price: 0,
+                        base_down_payment_percent: 0,
+                        base_down_payment_value: 0,
                         down_payment_percent: 0,
                         down_payment_value: 0,
                         base_remaining: 0,
@@ -825,34 +857,37 @@
                     };
                 }
 
-                // 1. Base Remaining (I20 = H18 - H20)
+                // 1. Base Down Payment & Base Remaining (I20 = H18 - H20)
                 const h18 = carPrice;
-                const h20 = this.parseNum(this.downPaymentValInput);
-                const i20 = h18 - h20;
+                const h20 = Math.max(0, this.parseNum(this.downPaymentValInput));
+                const i20 = Math.max(0, h18 - h20);
 
                 // 2. Admin Fees & Code Fees (I21, I22)
-                const h21 = this.parseNum(this.adminFeePctInput) / 100;
+                const h21 = Math.max(0, this.parseNum(this.adminFeePctInput)) / 100;
                 const i21 = i20 * h21;
-                const h22 = this.parseNum(this.codeFeesInput);
+                const h22 = Math.max(0, this.parseNum(this.codeFeesInput));
                 const i22 = i21 + h22;
 
-                // 3. Net Remaining After Fees (I23 -> rounded Label13 -> H23)
-                const i23 = i20 - i22;
+                // 3. Total Down Payment paid by customer = Base Down Payment + Admin Fees + Code Fees
+                const totalDownPayment = h20 + i22;
+
+                // 4. Net Remaining After Fees (I23 = I20 - I22 = H18 - totalDownPayment) -> rounded Label13 -> H23
+                const i23 = Math.max(0, i20 - i22);
                 const h23 = this.vbaRound(i23);
 
-                // 4. Cashback Value: floor-to-100(H23 * r * (1 - r))
-                const h24 = this.parseNum(this.cashbackPctInput) / 100;
+                // 5. Cashback Value: floor-to-100(H23 * r * (1 - r))
+                const h24 = Math.max(0, this.parseNum(this.cashbackPctInput)) / 100;
                 const i24 = h23 * h24;
                 const i25 = i24 * h24;
                 const h25 = this.floorCashback(i24 - i25);
 
-                // 5. Finance Amount (exact VBA H24 == 0 branching, using floored cashback)
-                const financeVal = (h24 === 0) ? h23 : (i20 - h25);
+                // 6. Finance Amount = Net Remaining After Fees - Cashback (fees already added to down payment)
+                const financeVal = Math.max(0, h23 - h25);
 
-                // 6. Invoice Car Price
-                const totalInvoice = h20 + financeVal;
+                // 7. Invoice Car Price = Total Down Payment + Finance Amount (= Car Price - Cashback)
+                const totalInvoice = totalDownPayment + financeVal;
 
-                // 7. Flat-Rate Bank Loan & Monthly Installment
+                // 8. Flat-Rate Bank Loan & Monthly Installment
                 let totalInterest = null;
                 let totalWithInterest = null;
                 let monthlyInstallment = null;
@@ -875,8 +910,10 @@
                 return {
                     has_result: true,
                     car_price: this.vbaRound(h18),
-                    down_payment_percent: Number(((h20 / h18) * 100).toFixed(2)),
-                    down_payment_value: this.vbaRound(h20),
+                    base_down_payment_percent: Number(((h20 / h18) * 100).toFixed(2)),
+                    base_down_payment_value: this.vbaRound(h20),
+                    down_payment_percent: Number(((totalDownPayment / h18) * 100).toFixed(2)),
+                    down_payment_value: this.vbaRound(totalDownPayment),
                     base_remaining: this.vbaRound(i20),
                     admin_fee_amount: this.vbaRound(i21),
                     code_fees: this.vbaRound(h22),
@@ -976,7 +1013,11 @@
 
                 lines.push('');
                 lines.push(`• ثمن السيارة: ${this.formatInt(r.car_price)} ${currency}`);
-                lines.push(`• المقدم (${this.formatPercentDisplay(r.down_payment_percent)}%): ${this.formatInt(r.down_payment_value)} ${currency}`);
+                if (r.total_fees > 0) {
+                    lines.push(`• المقدم (شامل المصاريف - ${this.formatPercentDisplay(r.down_payment_percent)}%): ${this.formatInt(r.down_payment_value)} ${currency}`);
+                } else {
+                    lines.push(`• المقدم (${this.formatPercentDisplay(r.down_payment_percent)}%): ${this.formatInt(r.down_payment_value)} ${currency}`);
+                }
 
                 if (r.cashback_value > 0) {
                     lines.push(`• قيمة الكاش باك: ${this.formatInt(r.cashback_value)} ${currency}`);

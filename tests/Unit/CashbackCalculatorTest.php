@@ -20,18 +20,23 @@ class CashbackCalculatorTest extends TestCase
         );
 
         $this->assertTrue($result['has_result']);
-        $this->assertSame(450_000, $result['down_payment_value']);
-        $this->assertSame(30.0, $result['down_payment_percent']);
+        $this->assertSame(450_000, $result['base_down_payment_value']);
+        $this->assertSame(30.0, $result['base_down_payment_percent']);
         $this->assertSame(1_050_000, $result['base_remaining']);
         $this->assertSame(21_000, $result['admin_fee_amount']);
         $this->assertSame(26_000, $result['total_fees']);
+        // Admin Fees (21,000) + Code Fees (5,000) added to Down Payment (450,000 + 26,000 = 476,000)
+        $this->assertSame(476_000, $result['down_payment_value']);
+        $this->assertSame(31.73, $result['down_payment_percent']);
         $this->assertSame(1_024_000, $result['net_after_fees']);      // Label13
         // Raw cashback = 92,160 -> floored down to nearest 100 = 92,100
         $this->assertSame(92_100, $result['cashback_value']);         // TextBox5
-        $this->assertSame(957_900, $result['finance_amount']);        // TextBox6 (1,050,000 - 92,100)
-        $this->assertSame(1_407_900, $result['invoice_price']);       // TextBox7 (450,000 + 957,900)
-        $this->assertSame(766_320, $result['total_interest']);
-        $this->assertSame(28_737, $result['monthly_installment']);    // TextBox10
+        // Finance = net_after_fees (1,024,000) - cashback (92,100) = 931,900
+        $this->assertSame(931_900, $result['finance_amount']);        // TextBox6
+        // Invoice = total down payment (476,000) + finance (931,900) = 1,407,900 (= car_price - cashback)
+        $this->assertSame(1_407_900, $result['invoice_price']);       // TextBox7
+        $this->assertSame(745_520, $result['total_interest']);
+        $this->assertSame(27_957, $result['monthly_installment']);    // TextBox10
     }
 
     public function test_case_b_cashback_without_fees(): void
@@ -66,10 +71,12 @@ class CashbackCalculatorTest extends TestCase
             installmentMonths: 60,
         );
 
+        $this->assertSame(450_000, $result['base_down_payment_value']);
+        $this->assertSame(476_000, $result['down_payment_value']);    // 450,000 + 26,000 fees
         $this->assertSame(1_024_000, $result['net_after_fees']);      // Label13
         $this->assertSame(0, $result['cashback_value']);              // TextBox5
-        $this->assertSame(1_024_000, $result['finance_amount']);      // TextBox6 (H23 branch!)
-        $this->assertSame(1_474_000, $result['invoice_price']);       // TextBox7 (DP + H23)
+        $this->assertSame(1_024_000, $result['finance_amount']);      // TextBox6
+        $this->assertSame(1_500_000, $result['invoice_price']);       // Total DP (476k) + Finance (1,024k) = Car Price
         $this->assertSame(819_200, $result['total_interest']);
         $this->assertSame(30_720, $result['monthly_installment']);    // TextBox10
     }
@@ -196,5 +203,60 @@ class CashbackCalculatorTest extends TestCase
         $this->assertSame(33_300, $case33399['cashback_value']);
         $this->assertSame(371_100 - 33_300, $case33399['finance_amount']);
         $this->assertSame(500_000 - 33_300, $case33399['invoice_price']);
+    }
+
+    public function test_admin_fees_and_code_fees_increase_down_payment_and_keep_accounting_balanced(): void
+    {
+        // Car = 1,000,000, Base DP = 200,000 (20%) -> Base Remaining = 800,000
+        // Admin Fees = 2.5% of 800,000 = 20,000; Code Fees = 4,000 -> Total Fees = 24,000
+        // Effective Down Payment = 200,000 + 24,000 = 224,000 (22.4%)
+        // Net After Fees = 800,000 - 24,000 = 776,000
+        // Cashback (5%) = floor_100(776,000 * 0.05 * 0.95) = floor_100(36,860) = 36,800
+        // Finance = 776,000 - 36,800 = 739,200
+        // Invoice = 224,000 + 739,200 = 963,200 === 1,000,000 - 36,800
+        $result = CashbackCalculator::calculateFromPercent(
+            carPrice: 1_000_000,
+            downPaymentPercent: 20,
+            cashbackPercent: 5,
+            adminFeePercent: 2.5,
+            codeFees: 4_000,
+            bankInterestPercent: 15,
+            installmentMonths: 48,
+        );
+
+        $this->assertSame(200_000, $result['base_down_payment_value']);
+        $this->assertSame(20.0, $result['base_down_payment_percent']);
+        $this->assertSame(20_000, $result['admin_fee_amount']);
+        $this->assertSame(4_000, $result['code_fees']);
+        $this->assertSame(24_000, $result['total_fees']);
+        $this->assertSame(224_000, $result['down_payment_value']);
+        $this->assertSame(22.4, $result['down_payment_percent']);
+        $this->assertSame(776_000, $result['net_after_fees']);
+        $this->assertSame(36_800, $result['cashback_value']);
+        $this->assertSame(739_200, $result['finance_amount']);
+        $this->assertSame(963_200, $result['invoice_price']);
+        // Accounting identity: total down payment + finance === car price - cashback
+        $this->assertSame(
+            $result['car_price'] - $result['cashback_value'],
+            $result['down_payment_value'] + $result['finance_amount']
+        );
+        // Interest: 739,200 * 0.15 * (48 / 12) = 443,520 -> Total = 1,182,720 -> Monthly = 24,640
+        $this->assertSame(443_520, $result['total_interest']);
+        $this->assertSame(1_182_720, $result['total_with_interest']);
+        $this->assertSame(24_640, $result['monthly_installment']);
+
+        // Code-fees-only case (no admin %)
+        $codeOnly = CashbackCalculator::calculate(
+            carPrice: 1_000_000,
+            downPaymentValue: 250_000,
+            cashbackPercent: 0,
+            adminFeePercent: 0,
+            codeFees: 7_500,
+            bankInterestPercent: 12,
+            installmentMonths: 36,
+        );
+        $this->assertSame(257_500, $codeOnly['down_payment_value']);
+        $this->assertSame(742_500, $codeOnly['finance_amount']);
+        $this->assertSame(1_000_000, $codeOnly['invoice_price']);
     }
 }
