@@ -4,10 +4,11 @@ namespace App\Models;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use NotificationChannels\WebPush\HasPushSubscriptions;
 
 class SalesUser extends Authenticatable
 {
-    use Notifiable;
+    use HasPushSubscriptions, Notifiable;
 
     protected $fillable = [
         'name',

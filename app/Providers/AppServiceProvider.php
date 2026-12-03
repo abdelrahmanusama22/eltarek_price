@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\BulkOffer;
 use App\Models\PriceEntry;
+use App\Observers\BulkOfferObserver;
 use App\Observers\PriceEntryObserver;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -47,8 +49,9 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\URL::forceRootUrl(config('app.url'));
         Gate::policy(\Spatie\Activitylog\Models\Activity::class, \App\Policies\ActivityPolicy::class);
 
-        // Register the Pricing Engine Observer.
+        // Register the Pricing Engine & Bulk Offer Observers.
         PriceEntry::observe(PriceEntryObserver::class);
+        BulkOffer::observe(BulkOfferObserver::class);
 
         // Implicitly grant "super_admin" role all permissions, EXCEPT for deleting audit/activity logs
         Gate::before(function ($user, $ability, array $arguments = []) {

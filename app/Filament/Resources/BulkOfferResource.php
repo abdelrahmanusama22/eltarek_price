@@ -272,9 +272,12 @@ class BulkOfferResource extends Resource
                 Tables\Columns\ToggleColumn::make('is_active')
                     ->label('Active')
                     ->afterStateUpdated(function (BulkOffer $record, $state) {
-                        BulkOfferManager::sync($record);
+                        // BulkOfferObserver::updated() already deactivated/synced affected vehicles
+                        $record->refresh();
                         Notification::make()
-                            ->title($state ? 'Offer activated & synced.' : 'Offer deactivated.')
+                            ->title($state
+                                ? "Offer activated & synced across {$record->vehicles_count} vehicles."
+                                : "Offer deactivated on {$record->vehicles_count} affected vehicles.")
                             ->success()
                             ->send();
                     }),
@@ -323,9 +326,10 @@ class BulkOfferResource extends Resource
                     ->modalHeading(fn (BulkOffer $record) => "Edit Bulk Offer: {$record->title}")
                     ->modalWidth('4xl')
                     ->after(function (BulkOffer $record) {
-                        $count = BulkOfferManager::sync($record);
+                        // BulkOfferObserver::updated() already synced on save; ensure fresh count if unchanged
+                        $record->refresh();
                         Notification::make()
-                            ->title("Offer updated and dynamically synchronized across {$count} vehicles.")
+                            ->title("Offer updated and synchronized across {$record->vehicles_count} vehicles.")
                             ->success()
                             ->send();
                     }),
