@@ -103,6 +103,8 @@ class CashbackCalculator
      * @return array{
      *   has_result: bool,
      *   car_price: int,
+     *   base_down_payment_percent: float,
+     *   base_down_payment_value: int,
      *   down_payment_percent: float,
      *   down_payment_value: int,
      *   base_remaining: int,
@@ -132,36 +134,38 @@ class CashbackCalculator
             return self::emptyResult();
         }
 
-        // 1. Base Remaining (I20 = H18 - H20)
+        // 1. Base Down Payment & Base Remaining (I20 = H18 - H20)
         $h18 = $carPrice;
-        $h20 = $downPaymentValue;
-        $i20 = $h18 - $h20;
+        $h20 = max(0.0, $downPaymentValue);
+        $i20 = max(0.0, $h18 - $h20);
 
         // 2. Admin Fees (I21 = I20 * H21) & Code Fees (I22 = I21 + H22)
-        $h21 = $adminFeePercent / 100;
+        $h21 = max(0.0, $adminFeePercent) / 100;
         $i21 = $i20 * $h21;
-        $h22 = $codeFees;
+        $h22 = max(0.0, $codeFees);
         $i22 = $i21 + $h22;
 
-        // 3. Net Remaining After Fees (I23 = I20 - I22) -> rounded to Label13, then re-read as H23
-        $i23 = $i20 - $i22;
+        // 3. Total Down Payment paid by customer = Base Down Payment + Admin Fees + Code Fees
+        //    (Because fees are retained from financing, the customer covers them upfront.)
+        $totalDownPayment = $h20 + $i22;
+
+        // 4. Net Remaining After Fees (I23 = I20 - I22 = H18 - totalDownPayment) -> rounded to Label13 / H23
+        $i23 = max(0.0, $i20 - $i22);
         $h23 = (float) self::vbaRound($i23);
 
-        // 4. Cashback Value: I24 = H23 * H24; I25 = I24 * H24; H25 = floor-to-100(I24 - I25)
-        $h24 = $cashbackPercent / 100;
+        // 5. Cashback Value: I24 = H23 * H24; I25 = I24 * H24; H25 = floor-to-100(I24 - I25)
+        $h24 = max(0.0, $cashbackPercent) / 100;
         $i24 = $h23 * $h24;
         $i25 = $i24 * $h24;
         $h25 = (float) self::floorCashback($i24 - $i25);
 
-        // 5. Finance / Loan Amount (exact VBA H24 == 0 branching, using floored cashback)
-        $financeVal = ($h24 == 0.0)
-            ? $h23
-            : ($i20 - $h25);
+        // 6. Finance / Loan Amount = Net Remaining After Fees - Cashback (no double-charging fees)
+        $financeVal = max(0.0, $h23 - $h25);
 
-        // 6. Car Invoice Price (totalInvoice = H20 + financeVal)
-        $totalInvoice = $h20 + $financeVal;
+        // 7. Car Invoice Price = Total Down Payment + Finance Amount (= Car Price - Cashback)
+        $totalInvoice = $totalDownPayment + $financeVal;
 
-        // 7. Bank Loan & Monthly Installment (CalculateLoanParts)
+        // 8. Bank Loan & Monthly Installment (CalculateLoanParts)
         $totalInterest = null;
         $totalWithInterest = null;
         $monthlyInstallment = null;
@@ -183,21 +187,23 @@ class CashbackCalculator
         }
 
         return [
-            'has_result'           => true,
-            'car_price'            => self::vbaRound($h18),
-            'down_payment_percent' => self::downPaymentPercentFromValue($h18, $h20),
-            'down_payment_value'   => self::vbaRound($h20),
-            'base_remaining'       => self::vbaRound($i20),
-            'admin_fee_amount'     => self::vbaRound($i21),
-            'code_fees'            => self::vbaRound($h22),
-            'total_fees'           => self::vbaRound($i22),
-            'net_after_fees'       => (int) $h23,                     // Label13
-            'cashback_value'       => (int) $h25,                     // TextBox5 (floored to 100)
-            'finance_amount'       => self::vbaRound($financeVal),    // TextBox6
-            'invoice_price'        => self::vbaRound($totalInvoice),  // TextBox7
-            'total_interest'       => $totalInterest,
-            'total_with_interest'  => $totalWithInterest,
-            'monthly_installment'  => $monthlyInstallment,            // TextBox10
+            'has_result'                => true,
+            'car_price'                 => self::vbaRound($h18),
+            'base_down_payment_percent' => self::downPaymentPercentFromValue($h18, $h20),
+            'base_down_payment_value'   => self::vbaRound($h20),
+            'down_payment_percent'      => self::downPaymentPercentFromValue($h18, $totalDownPayment),
+            'down_payment_value'        => self::vbaRound($totalDownPayment),
+            'base_remaining'            => self::vbaRound($i20),
+            'admin_fee_amount'          => self::vbaRound($i21),
+            'code_fees'                 => self::vbaRound($h22),
+            'total_fees'                => self::vbaRound($i22),
+            'net_after_fees'            => (int) $h23,                     // Label13
+            'cashback_value'            => (int) $h25,                     // TextBox5 (floored to 100)
+            'finance_amount'            => self::vbaRound($financeVal),    // TextBox6
+            'invoice_price'             => self::vbaRound($totalInvoice),  // TextBox7
+            'total_interest'            => $totalInterest,
+            'total_with_interest'       => $totalWithInterest,
+            'monthly_installment'       => $monthlyInstallment,            // TextBox10
         ];
     }
 
@@ -232,21 +238,23 @@ class CashbackCalculator
     public static function emptyResult(): array
     {
         return [
-            'has_result'           => false,
-            'car_price'            => 0,
-            'down_payment_percent' => 0.0,
-            'down_payment_value'   => 0,
-            'base_remaining'       => 0,
-            'admin_fee_amount'     => 0,
-            'code_fees'            => 0,
-            'total_fees'           => 0,
-            'net_after_fees'       => 0,
-            'cashback_value'       => 0,
-            'finance_amount'       => 0,
-            'invoice_price'        => 0,
-            'total_interest'       => null,
-            'total_with_interest'  => null,
-            'monthly_installment'  => null,
+            'has_result'                => false,
+            'car_price'                 => 0,
+            'base_down_payment_percent' => 0.0,
+            'base_down_payment_value'   => 0,
+            'down_payment_percent'      => 0.0,
+            'down_payment_value'        => 0,
+            'base_remaining'            => 0,
+            'admin_fee_amount'          => 0,
+            'code_fees'                 => 0,
+            'total_fees'                => 0,
+            'net_after_fees'            => 0,
+            'cashback_value'            => 0,
+            'finance_amount'            => 0,
+            'invoice_price'             => 0,
+            'total_interest'            => null,
+            'total_with_interest'       => null,
+            'monthly_installment'       => null,
         ];
     }
 
