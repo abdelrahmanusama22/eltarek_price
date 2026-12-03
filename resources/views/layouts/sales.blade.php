@@ -3,7 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="#dc2626">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="El-Tarek Sales">
     <title>Sales Portal - El Tarek Pricing</title>
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/icons/icon-192x192.png') }}">
     
     <!-- Tailwind CSS (Play CDN for rapid UI) -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -49,7 +56,39 @@
 
                 <!-- User Profile & Logout -->
                 @auth('sales')
-                <div class="hidden md:flex items-center gap-4 lg:gap-6">
+                <!-- Mobile Compact Push Notification Toggle -->
+                <div class="flex md:hidden items-center gap-2">
+                    <button
+                        type="button"
+                        data-push-trigger
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-xs font-semibold bg-gray-50 text-gray-700 border-gray-200 hover:bg-red-50 hover:text-primary transition-colors shadow-sm"
+                        title="تفعيل إشعارات تحديثات الأسعار والعروض"
+                    >
+                        <span class="relative inline-flex">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                            </svg>
+                            <span data-push-dot class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-gray-400 ring-2 ring-white"></span>
+                        </span>
+                        <span data-push-label>تفعيل إشعارات الأسعار</span>
+                    </button>
+                </div>
+
+                <div class="hidden md:flex items-center gap-3 lg:gap-5">
+                    <button
+                        type="button"
+                        data-push-trigger
+                        class="flex items-center gap-2 px-3 py-1.5 bg-gray-50 text-gray-700 hover:bg-red-50 hover:text-primary border-gray-200 font-semibold rounded-full transition-colors border shadow-sm group cursor-pointer"
+                        title="تفعيل إشعارات تحديثات الأسعار والعروض"
+                    >
+                        <span class="relative inline-flex">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                            </svg>
+                            <span data-push-dot class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-gray-400 ring-2 ring-white"></span>
+                        </span>
+                        <span data-push-label class="text-sm">تفعيل إشعارات الأسعار</span>
+                    </button>
                     <a href="{{ route('sales.cashback-calculator') }}" class="flex items-center gap-2 px-3 py-1.5 {{ request()->routeIs('sales.cashback-calculator') ? 'bg-primary text-white border-primary' : 'bg-gray-50 text-gray-700 hover:bg-red-50 hover:text-primary border-gray-200' }} font-semibold rounded-full transition-colors border shadow-sm group">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
@@ -129,6 +168,53 @@
             </button>
         </form>
     </div>
+    @endauth
+
+    @auth('sales')
+    <!-- Push Notification Status & iOS Guidance Toast (RTL Arabic) -->
+    <div
+        id="sales-push-toast"
+        dir="rtl"
+        class="hidden fixed bottom-20 md:bottom-6 right-4 left-4 sm:left-auto sm:w-96 z-50 rounded-2xl border border-gray-200 bg-white shadow-xl p-4 text-right transition-all"
+        role="status"
+        aria-live="polite"
+    >
+        <div class="flex items-start justify-between gap-3">
+            <div class="space-y-1">
+                <p id="sales-push-toast-title" class="text-sm font-bold text-gray-900"></p>
+                <p id="sales-push-toast-body" class="text-xs text-gray-700 leading-relaxed"></p>
+            </div>
+            <button
+                id="sales-push-toast-close"
+                type="button"
+                class="text-gray-400 hover:text-gray-700 p-1 rounded-lg shrink-0"
+                aria-label="إغلاق"
+            >
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <button
+            id="sales-push-toast-action"
+            type="button"
+            class="hidden mt-3 w-full px-3 py-2 rounded-xl text-xs font-bold text-red-700 bg-white border border-red-200 hover:bg-red-50 transition-colors cursor-pointer"
+        ></button>
+    </div>
+
+    <script src="{{ asset('js/sales-push.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof window.initSalesPushManager === 'function') {
+                window.initSalesPushManager({
+                    vapidPublicKey: @json(config('webpush.vapid.public_key')),
+                    storeUrl: @json(route('sales.push-subscriptions.store')),
+                    destroyUrl: @json(route('sales.push-subscriptions.destroy')),
+                    swUrl: @json(asset('sw.js')),
+                });
+            }
+        });
+    </script>
     @endauth
 
 </body>

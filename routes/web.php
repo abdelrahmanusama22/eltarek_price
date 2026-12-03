@@ -25,5 +25,11 @@ Route::prefix('sales')->name('sales.')->group(function () {
         Route::get('/brand/{brand}/model/{model_name}', [\App\Http\Controllers\Sales\PortalController::class, 'showModels'])->name('models');
         Route::get('/price/{car}', \App\Livewire\Sales\CarPriceDetail::class)->name('price');
         Route::get('/price-entry/{priceEntry}', \App\Livewire\Sales\CarPriceDetail::class)->name('price-entry');
+
+        // Web Push Subscriptions (PWA / Mobile & Desktop background notifications)
+        Route::post('/push-subscriptions', [\App\Http\Controllers\Sales\PushSubscriptionController::class, 'store'])
+            ->name('push-subscriptions.store');
+        Route::delete('/push-subscriptions', [\App\Http\Controllers\Sales\PushSubscriptionController::class, 'destroy'])
+            ->name('push-subscriptions.destroy');
     });
 });

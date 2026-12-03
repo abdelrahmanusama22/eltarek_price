@@ -110,20 +110,28 @@ class BulkOffer extends Model
 
     /**
      * Builds the query for vehicles that currently carry this offer in their JSON `offers` array.
+     * Matches primarily by `bulk_offer_id`, with a strict legacy fallback on `id` (`offer_id`).
      */
     public function getBoundVehiclesQuery(): Builder
     {
+        $bulkOfferId = $this->id;
         $offerId = $this->offer_id;
-        $title = $this->title;
 
         return PriceEntry::query()
             ->with(['car', 'brand'])
             ->whereNotNull('offers')
             ->where('offers', '!=', '[]')
-            ->where(function ($q) use ($offerId, $title) {
-                $q->whereJsonContains('offers', [['id' => $offerId]])
-                  ->orWhere('offers', 'like', "%\"id\":\"{$offerId}\"%")
-                  ->orWhere('offers', 'like', "%\"title\":\"{$title}\"%");
+            ->where(function ($q) use ($bulkOfferId, $offerId) {
+                if ($bulkOfferId !== null) {
+                    $q->whereJsonContains('offers', [['bulk_offer_id' => $bulkOfferId]])
+                      ->orWhere('offers', 'like', "%\"bulk_offer_id\":{$bulkOfferId}%")
+                      ->orWhere('offers', 'like', "%\"bulk_offer_id\":\"{$bulkOfferId}\"%");
+                }
+
+                if (filled($offerId)) {
+                    $q->orWhereJsonContains('offers', [['id' => $offerId]])
+                      ->orWhere('offers', 'like', "%\"id\":\"{$offerId}\"%");
+                }
             });
     }
 
