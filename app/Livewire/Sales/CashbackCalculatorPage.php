@@ -33,7 +33,7 @@ class CashbackCalculatorPage extends Component
                     $car->year,
                 ])));
 
-                $entry = $car->priceEntry;
+                $entry = $car->resolvePriceEntry();
                 if ($entry) {
                     $resolvedPrice = $entry->total_price > 0
                         ? (float) $entry->total_price

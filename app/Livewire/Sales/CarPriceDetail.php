@@ -35,11 +35,22 @@ class CarPriceDetail extends Component
         $car = null;
 
         if ($this->carId !== null) {
-            $car = Car::with(['brand', 'priceEntry'])->find($this->carId);
+            $car = Car::with(['brand', 'priceEntry.lastUpdater.roles'])->find($this->carId);
+
+            if ($car) {
+                $resolvedEntry = $car->resolvePriceEntry();
+                if ($resolvedEntry) {
+                    $resolvedEntry->loadMissing(['lastUpdater.roles', 'brand']);
+                    $car->setRelation('priceEntry', $resolvedEntry);
+                    if (! $car->brand && $resolvedEntry->brand) {
+                        $car->setRelation('brand', $resolvedEntry->brand);
+                    }
+                }
+            }
         }
 
         if (! $car && $this->priceEntryId !== null) {
-            $entry = PriceEntry::with(['brand', 'car'])->findOrFail($this->priceEntryId);
+            $entry = PriceEntry::with(['brand', 'car', 'lastUpdater.roles'])->findOrFail($this->priceEntryId);
 
             if ($entry->car) {
                 $car = $entry->car;
