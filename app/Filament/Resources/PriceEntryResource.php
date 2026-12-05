@@ -856,6 +856,7 @@ Tables\Columns\TextInputColumn::make('execution_price')
                             ->addActionLabel('Add Color')
                     ])
                     ->action(function (PriceEntry $record, array $data): void {
+                        abort_unless(PriceEntryPolicy::canFullyUpdate(auth()->user()), 403);
                         $record->update(['available_colors' => $data['available_colors']]);
                     }),
 
@@ -961,7 +962,7 @@ Tables\Columns\TextInputColumn::make('execution_price')
                     ->icon('heroicon-o-exclamation-triangle')
                     ->color('danger')
                     ->visible(function (PriceEntry $record) {
-                        if (! PriceEntryPolicy::canFullyUpdate(auth()->user()) || ! auth()->user()->can('resolve_conflict_price_entry')) {
+                        if (! PriceEntryPolicy::canResolveConflict(auth()->user())) {
                             return false;
                         }
                         
@@ -993,6 +994,7 @@ Tables\Columns\TextInputColumn::make('execution_price')
                         ];
                     })
                     ->action(function (array $data, PriceEntry $record) {
+                        abort_unless(PriceEntryPolicy::canResolveConflict(auth()->user()), 403);
                         if (!$record->car) {
                             return;
                         }

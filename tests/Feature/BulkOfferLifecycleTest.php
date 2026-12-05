@@ -133,7 +133,7 @@ class BulkOfferLifecycleTest extends TestCase
         $this->assertEquals(1_950_000.00, (float) $manualAfter['calculated_price']);
 
         // Sales Portal Offers page hides the deactivated bulk offer while keeping the active manual offer
-        $salesUser = SalesUser::create([
+        $salesUser = SalesUser::forceCreate([
             'name'        => 'Sales Rep',
             'email'       => 'sales-bulk@eltarek.test',
             'username'    => 'sales_bulk',

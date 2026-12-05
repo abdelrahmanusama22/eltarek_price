@@ -166,7 +166,7 @@
                     >
                         <img
                             :src="img"
-                            :alt="'{{ addslashes($vehicleTitle) }} - Photo ' + (idx + 1)"
+                            :alt="{{ \Illuminate\Support\Js::from($vehicleTitle) }} + ' - Photo ' + (idx + 1)"
                             loading="lazy"
                             class="max-h-full max-w-full object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.01]"
                         />
@@ -339,7 +339,7 @@
                     >
                         <img
                             :src="img"
-                            :alt="'{{ addslashes($vehicleTitle) }} - Photo ' + (idx + 1)"
+                            :alt="{{ \Illuminate\Support\Js::from($vehicleTitle) }} + ' - Photo ' + (idx + 1)"
                             class="max-h-[75vh] sm:max-h-[80vh] max-w-[90vw] object-contain rounded-xl shadow-2xl"
                         />
                     </div>

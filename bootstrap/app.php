@@ -21,6 +21,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trustProxies(
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO
+                | Request::HEADER_X_FORWARDED_AWS_ELB,
+        );
+
+        $middleware->append(\App\Http\Middleware\AddSecurityHeaders::class);
+
         $middleware->redirectGuestsTo(function (Request $request) {
             if ($request->is('sales') || $request->is('sales/*')) {
                 return route('sales.login');
@@ -52,6 +62,21 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Render friendly Arabic responses for handled DB, authorization, and business-rule exceptions
         $exceptions->render(function (Throwable $e, Request $request) {
+            // Gracefully recover from expired CSRF tokens on Sales login/logout instead of showing a dead-end 419 page
+            $isCsrfMismatch = $e instanceof \Illuminate\Session\TokenMismatchException
+                || ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface && $e->getStatusCode() === 419);
+
+            if ($isCsrfMismatch && ! $request->expectsJson() && ! $request->hasHeader('X-Livewire')) {
+                if ($request->is('sales/login') || $request->is('sales/logout')) {
+                    return redirect()
+                        ->route('sales.login')
+                        ->withErrors([
+                            'email' => 'انتهت صلاحية جلسة الصفحة، يرجى إدخال بياناتك والمحاولة مرة أخرى.',
+                        ])
+                        ->onlyInput('email');
+                }
+            }
+
             // Never interfere with Livewire's AJAX protocol or pass-through exceptions
             if ($request->hasHeader('X-Livewire') || \App\Support\FriendlyExceptionMapper::shouldPassThrough($e)) {
                 return null;

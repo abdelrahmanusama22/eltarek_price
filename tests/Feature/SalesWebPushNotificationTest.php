@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Sales\PushSubscriptionController;
 use App\Models\Brand;
 use App\Models\Car;
 use App\Models\PriceEntry;
@@ -27,8 +28,9 @@ class SalesWebPushNotificationTest extends TestCase
     {
         parent::setUp();
         Http::fake();
+        PushSubscriptionController::$dnsResolver = static fn (string $host): array => ['142.250.190.10'];
 
-        $this->subscribedRep = SalesUser::create([
+        $this->subscribedRep = SalesUser::forceCreate([
             'name'        => 'Ahmed Sales',
             'email'       => 'ahmed@eltarek.test',
             'username'    => 'ahmed_sales',
@@ -36,7 +38,7 @@ class SalesWebPushNotificationTest extends TestCase
             'is_approved' => true,
         ]);
 
-        $this->unsubscribedRep = SalesUser::create([
+        $this->unsubscribedRep = SalesUser::forceCreate([
             'name'        => 'Mona Sales',
             'email'       => 'mona@eltarek.test',
             'username'    => 'mona_sales',
@@ -44,13 +46,19 @@ class SalesWebPushNotificationTest extends TestCase
             'is_approved' => true,
         ]);
 
-        $this->unapprovedRep = SalesUser::create([
+        $this->unapprovedRep = SalesUser::forceCreate([
             'name'        => 'Pending Sales',
             'email'       => 'pending@eltarek.test',
             'username'    => 'pending_sales',
             'password'    => 'password123',
             'is_approved' => false,
         ]);
+    }
+
+    protected function tearDown(): void
+    {
+        PushSubscriptionController::$dnsResolver = null;
+        parent::tearDown();
     }
 
     public function test_authenticated_sales_user_can_store_update_and_delete_push_subscription(): void

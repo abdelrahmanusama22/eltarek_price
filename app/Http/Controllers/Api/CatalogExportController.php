@@ -10,7 +10,14 @@ class CatalogExportController extends Controller
 {
     public function export(): JsonResponse
     {
-        $cars = Car::with(['brand', 'priceEntry'])->get();
+        // Exclude internal STOP (Do Not Sell) records from external catalog exports
+        $cars = Car::with(['brand', 'priceEntry'])
+            ->get()
+            ->filter(function (Car $car): bool {
+                $status = strtoupper((string) ($car->priceEntry?->hold_status ?? $car->crm_hold_status ?? 'NO'));
+                return $status !== 'STOP';
+            })
+            ->values();
 
         // Group Car-backed rows AND standalone PriceEntries (when cars is empty or deleted)
         $records = $cars->map(function (Car $car): array {
@@ -32,9 +39,13 @@ class CatalogExportController extends Controller
             ];
         });
 
-        // Include PriceEntries whose linked Car was deleted or never created
+        // Include PriceEntries whose linked Car was deleted or never created (excluding STOP)
         $coveredSalesCodes = $cars->pluck('model_sales_code')->filter()->all();
         $standaloneEntries = \App\Models\PriceEntry::with('brand')
+            ->where(function ($q) {
+                $q->whereNull('hold_status')
+                    ->orWhere('hold_status', '!=', 'STOP');
+            })
             ->where(function ($q) use ($coveredSalesCodes) {
                 $q->whereNull('car_id');
                 if (! empty($coveredSalesCodes)) {

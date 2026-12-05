@@ -1,11 +1,23 @@
-/* El-Tarek Sales Portal Service Worker (Web Push + PWA Navigation) */
+/* El-Tarek Sales Portal Service Worker (Web Push + PWA Navigation)
+ *
+ * Intentionally registers NO `fetch` event listener so the browser natively handles
+ * all HTTP requests (POST/PUT/DELETE, /sales/login, /sales/logout, /admin/*,
+ * /livewire/*, and dynamic HTML navigations) without any risk of stale cache or
+ * interrupted auth redirects.
+ */
 
 self.addEventListener('install', (event) => {
     self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-    event.waitUntil(self.clients.claim());
+    // Purge any legacy caches from previous deployments so stale/failed responses are never served
+    event.waitUntil(
+        caches.keys()
+            .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+            .catch(() => {})
+            .then(() => self.clients.claim())
+    );
 });
 
 self.addEventListener('push', (event) => {

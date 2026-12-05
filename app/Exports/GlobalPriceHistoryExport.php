@@ -5,6 +5,7 @@ namespace App\Exports;
 use App\Filament\Resources\PriceEntryResource;
 use App\Models\PriceEntry;
 use App\Support\PriceHistory;
+use App\Support\SpreadsheetSanitizer;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
@@ -93,7 +94,7 @@ class GlobalPriceHistoryExport implements FromQuery, WithHeadings, WithMapping, 
             $new[] = $change['new'] ?? null;
         }
 
-        return array_merge([
+        return SpreadsheetSanitizer::sanitizeRow(array_merge([
             $activity->created_at->format('Y-m-d'),
             $activity->created_at->format('H:i:s'),
             $activity->causer?->name ?? 'System',
@@ -101,7 +102,7 @@ class GlobalPriceHistoryExport implements FromQuery, WithHeadings, WithMapping, 
             $entry?->brand?->name,
             $entry?->model_name,
             $entry?->model_sales_code,
-        ], $old, $new);
+        ], $old, $new));
     }
 
     public function styles(Worksheet $sheet): array

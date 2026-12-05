@@ -14,7 +14,26 @@ class PriceEntryPolicy
 
     public const PERMISSION_UPDATE_DYNAMIC_OFFERS = 'UpdateDynamicOffers:PriceEntry';
 
+    public const PERMISSION_RESOLVE_CONFLICT = 'ResolveConflict:PriceEntry';
+
     public const ROLE_DYNAMIC_OFFERS_EDITOR = 'Dynamic Offers Editor';
+
+    /**
+     * Whether the user can resolve CRM conflicts on PriceEntry records.
+     */
+    public static function canResolveConflict(?AuthUser $authUser): bool
+    {
+        if (! $authUser || ! self::canFullyUpdate($authUser)) {
+            return false;
+        }
+
+        if (method_exists($authUser, 'hasRole') && $authUser->hasRole('super_admin')) {
+            return true;
+        }
+
+        return $authUser->can(self::PERMISSION_RESOLVE_CONFLICT)
+            || $authUser->can('resolve_conflict_price_entry');
+    }
 
     /**
      * Whether the user has full edit privileges on PriceEntry records.
@@ -127,6 +146,11 @@ class PriceEntryPolicy
     public function manageCrmId(AuthUser $authUser, PriceEntry $priceEntry): bool
     {
         return $authUser->can('ManageCrmId:PriceEntry');
+    }
+
+    public function resolveConflict(AuthUser $authUser, PriceEntry $priceEntry): bool
+    {
+        return self::canResolveConflict($authUser);
     }
 
 }

@@ -8,4 +8,5 @@ Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
 
-Route::get('/export-catalog', [CatalogExportController::class, 'export']);
+Route::get('/export-catalog', [CatalogExportController::class, 'export'])
+    ->middleware([\App\Http\Middleware\VerifyCatalogExportAccess::class, 'throttle:60,1']);

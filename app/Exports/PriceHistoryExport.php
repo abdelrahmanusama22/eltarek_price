@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Support\PriceHistory;
+use App\Support\SpreadsheetSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -29,13 +30,13 @@ class PriceHistoryExport implements FromCollection, WithHeadings, ShouldAutoSize
 
         foreach ($this->query->with('causer')->reorder()->orderByDesc('created_at')->cursor() as $activity) {
             foreach (PriceHistory::recordedPrices($activity) as $change) {
-                $rows->push([
+                $rows->push(SpreadsheetSanitizer::sanitizeRow([
                     $activity->created_at->format('Y-m-d'),
                     $activity->created_at->format('H:i:s'),
                     $activity->causer?->name ?? 'System',
                     $change['label'],
                     $change['price'],
-                ]);
+                ]));
             }
         }
 

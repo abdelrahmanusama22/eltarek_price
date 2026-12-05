@@ -208,6 +208,10 @@ class CarResource extends Resource
                         'Wishing List' => 'Wishing List',
                         'STOP'         => 'STOP',
                     ])
+                    ->disabled(fn (Car $record): bool => ! (bool) auth()->user()?->can('update', $record))
+                    ->beforeStateUpdated(function (Car $record): void {
+                        abort_unless((bool) auth()->user()?->can('update', $record), 403);
+                    })
                     ->sortable()
                     ->toggleable(),
 
@@ -234,7 +238,8 @@ class CarResource extends Resource
             ->headerActions([
                 ImportAction::make()
                     ->importer(CarImporter::class)
-                    ->label('Import from Excel/CSV'),
+                    ->label('Import from Excel/CSV')
+                    ->visible(fn (): bool => (bool) auth()->user()?->can('create', Car::class)),
                 ExportAction::make()
                     ->exporter(CarExporter::class)
                     ->label('Export to Excel'),

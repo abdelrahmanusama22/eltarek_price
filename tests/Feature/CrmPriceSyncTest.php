@@ -192,8 +192,9 @@ class CrmPriceSyncTest extends TestCase
         $this->assertStringContainsString('محدّث: 1', $batch['summary']);
         $this->assertSame(0, Car::count());
 
-        // Catalog export API still returns the car-less PriceEntry cleanly
-        $response = $this->getJson('/api/export-catalog');
+        // Catalog export API still returns the car-less PriceEntry cleanly when authenticated
+        config(['services.catalog_export.token' => 'test-catalog-sync-secret']);
+        $response = $this->withToken('test-catalog-sync-secret')->getJson('/api/export-catalog');
         $response->assertOk();
         $response->assertJsonPath('success', true);
         $response->assertJsonPath('data.0.brand_name', 'Chery');

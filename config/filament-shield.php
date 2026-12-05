@@ -209,6 +209,7 @@ return [
                 'reorder',
                 'manage_crm_id',
                 'update_dynamic_offers',
+                'resolve_conflict',
             ],
         ],
         'exclude' => [

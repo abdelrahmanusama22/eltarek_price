@@ -9,23 +9,23 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
-use HasRoles;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable;
     /**
      * The attributes that are mass assignable.
+     * Privilege attributes (`role`, `all_brands`) are intentionally excluded and
+     * must be set explicitly by authorized admin workflows.
      */
     protected $fillable = [
         'name',
         'email',
         'username',
         'password',
-        'role',
-        'all_brands',
     ];
 
     /**
@@ -57,12 +57,19 @@ use HasRoles;
 
     /**
      * Determines whether the user may access the Filament Admin Panel.
-     * Sales Representatives (role = 'sales') are strictly prohibited.
+     * Sales-only and unprivileged accounts without assigned roles/permissions are denied.
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        // Allow access for all users for testing purposes
-        return true;
+        if ($this->isSales() || strtolower((string) $this->role) === 'sales') {
+            return false;
+        }
+
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        return $this->roles()->exists() || $this->permissions()->exists();
     }
 
     // -------------------------------------------------------------------------

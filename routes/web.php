@@ -10,15 +10,18 @@ Route::redirect('/', '/sales');
 Route::prefix('sales')->name('sales.')->group(function () {
     // Auth Routes
     Route::get('/login', [\App\Http\Controllers\Sales\AuthController::class, 'showLoginForm'])->name('login');
-    Route::post('/login', [\App\Http\Controllers\Sales\AuthController::class, 'login'])->name('login.post');
+    Route::post('/login', [\App\Http\Controllers\Sales\AuthController::class, 'login'])
+        ->middleware('throttle:30,1')
+        ->name('login.post');
     Route::get('/register', \App\Livewire\Sales\Register::class)->name('register');
     Route::post('/logout', [\App\Http\Controllers\Sales\AuthController::class, 'logout'])->name('logout');
 
-    // Authenticated Portal Routes (Protected by auth:sales)
-    Route::middleware(['auth:sales'])->group(function () {
+    // Authenticated Portal Routes (Protected by auth:sales + approval check)
+    Route::middleware(['auth:sales', \App\Http\Middleware\EnsureSalesUserApproved::class])->group(function () {
         Route::get('/', [\App\Http\Controllers\Sales\PortalController::class, 'index'])->name('dashboard');
         Route::get('/offers', [\App\Http\Controllers\Sales\PortalController::class, 'offers'])->name('offers');
         Route::get('/cashback-calculator', \App\Livewire\Sales\CashbackCalculatorPage::class)->name('cashback-calculator');
+        Route::get('/profile', \App\Livewire\Sales\Profile::class)->name('profile');
         
         // Old step-by-step routes (kept for direct links/fallback)
         Route::get('/brand/{brand}', [\App\Http\Controllers\Sales\PortalController::class, 'showBrand'])->name('brand');
