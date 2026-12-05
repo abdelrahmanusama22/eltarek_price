@@ -12,8 +12,8 @@
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/icons/icon-192x192.png') }}">
     
-    <!-- Compiled Local Tailwind CSS -->
-    @vite(['resources/css/app.css'])
+    <!-- Compiled Local Tailwind CSS (with tracked fallback when public/build is absent) -->
+    @include('partials.app-styles')
     
     <!-- Optional: Google Fonts for cleaner typography -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -89,11 +89,11 @@
                         title="الملف الشخصي"
                     >
                         <div class="flex flex-col text-right">
-                            <span class="text-sm font-semibold group-hover:text-primary transition-colors">{{ Auth::guard('sales')->user()->name }}</span>
+                            <span class="text-sm font-semibold group-hover:text-primary transition-colors">{{ Auth::guard('sales')->user()?->name }}</span>
                             <span class="text-xs text-gray-500">الملف الشخصي • Sales Rep</span>
                         </div>
                         <span class="w-8 h-8 rounded-full {{ request()->routeIs('sales.profile') ? 'bg-primary text-white' : 'bg-red-50 text-primary group-hover:bg-primary group-hover:text-white' }} flex items-center justify-center text-xs font-bold transition-colors">
-                            {{ mb_strtoupper(mb_substr(Auth::guard('sales')->user()->name, 0, 1)) }}
+                            {{ mb_strtoupper(mb_substr((string) (Auth::guard('sales')->user()?->name ?: 'S'), 0, 1)) }}
                         </span>
                     </a>
                     <form method="POST" action="{{ route('sales.logout') }}" class="inline">

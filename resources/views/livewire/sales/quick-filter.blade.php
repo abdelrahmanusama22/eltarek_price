@@ -2,24 +2,27 @@
     <!-- Filters Section -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-8 relative z-20">
         @php
+            $brandsCollection = collect($brands ?? []);
             $currentBrandLabel = '-- View All Brands --';
             if ($selectedBrand) {
-                $b = $brands->firstWhere('id', $selectedBrand);
-                if ($b) $currentBrandLabel = $b->name;
+                $b = $brandsCollection->firstWhere('id', $selectedBrand);
+                if ($b) {
+                    $currentBrandLabel = is_array($b) ? (string) ($b['name'] ?? '') : (string) $b->name;
+                }
             }
 
             $currentModelLabel = $selectedModelName ?: '-- Choose a Model --';
 
             $brandOptions = collect([['id' => '', 'name' => '-- View All Brands --']])
-                ->concat($brands->map(fn ($brand) => [
-                    'id' => (string) $brand->id,
-                    'name' => (string) $brand->name,
+                ->concat($brandsCollection->map(fn ($brand) => [
+                    'id' => (string) (is_array($brand) ? ($brand['id'] ?? '') : $brand->id),
+                    'name' => (string) (is_array($brand) ? ($brand['name'] ?? '') : $brand->name),
                 ]))
                 ->values()
                 ->all();
 
             $modelOptions = collect([['id' => '', 'name' => '-- Choose a Model --']])
-                ->concat(collect($availableModelNames)->map(fn ($model) => [
+                ->concat(collect($availableModelNames ?? [])->map(fn ($model) => [
                     'id' => (string) $model,
                     'name' => (string) $model,
                 ]))

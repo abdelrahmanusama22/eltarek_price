@@ -341,4 +341,70 @@ class SecurityHardeningP2P3Test extends TestCase
 
         RateLimiter::clear($ipKey);
     }
+
+    public function test_sales_portal_routes_render_without_500_when_vite_manifest_is_missing(): void
+    {
+        Brand::create(['name' => 'Audi']);
+
+        $salesUser = SalesUser::forceCreate([
+            'name'        => 'Production Rep',
+            'email'       => 'prod-rep@eltarek.test',
+            'username'    => 'prod_rep',
+            'password'    => 'password123',
+            'is_approved' => true,
+        ]);
+
+        $manifestPath = public_path('build/manifest.json');
+        $backupPath = public_path('build/manifest.json.bak_test');
+        $movedManifest = false;
+
+        try {
+            if (file_exists($manifestPath)) {
+                rename($manifestPath, $backupPath);
+                $movedManifest = true;
+            }
+
+            // 1. Guest GET /sales cleanly redirects to /sales/login without 500
+            $this->get('/sales')->assertRedirect(route('sales.login'));
+
+            // 2. Login & Register pages render 200 using tracked local fallback CSS (no CDN, no 500)
+            $this->get(route('sales.login'))
+                ->assertOk()
+                ->assertSee('css/sales-portal.css', false)
+                ->assertDontSee('cdn.tailwindcss.com', false);
+
+            $this->get(route('sales.register'))
+                ->assertOk()
+                ->assertSee('css/sales-portal.css', false)
+                ->assertDontSee('cdn.tailwindcss.com', false);
+
+            // 3. Authenticated GET /sales (including remember-me login) renders 200 without 500
+            $this->post(route('sales.login.post'), [
+                'email'    => 'prod-rep@eltarek.test',
+                'password' => 'password123',
+                'remember' => 'on',
+            ])->assertRedirect(route('sales.dashboard'));
+
+            $this->get('/sales')
+                ->assertOk()
+                ->assertSee('Assigned Brands')
+                ->assertSee('css/sales-portal.css', false)
+                ->assertDontSee('cdn.tailwindcss.com', false);
+
+            // 4. Friendly error view also renders cleanly without crashing on missing Vite manifest
+            $friendlyHtml = view('errors.friendly', [
+                'status' => 403,
+                'title'  => 'غير مصرّح',
+                'body'   => 'لا تملك الصلاحية.',
+                'level'  => 'danger',
+            ])->render();
+
+            $this->assertStringContainsString('css/sales-portal.css', $friendlyHtml);
+            $this->assertStringNotContainsString('cdn.tailwindcss.com', $friendlyHtml);
+        } finally {
+            if ($movedManifest && file_exists($backupPath)) {
+                rename($backupPath, $manifestPath);
+            }
+        }
+    }
 }
