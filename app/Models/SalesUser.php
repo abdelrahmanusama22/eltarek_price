@@ -10,6 +10,10 @@ class SalesUser extends Authenticatable
 {
     use HasPushSubscriptions, Notifiable;
 
+    /**
+     * `is_approved` is intentionally excluded from mass assignment so approval
+     * status can only be mutated explicitly by authorized admin workflows.
+     */
     protected $fillable = [
         'name',
         'email',
@@ -17,7 +21,6 @@ class SalesUser extends Authenticatable
         'branch_id',
         'username',
         'password',
-        'is_approved',
     ];
 
     protected $hidden = [

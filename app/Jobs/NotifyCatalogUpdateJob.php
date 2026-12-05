@@ -14,41 +14,65 @@ class NotifyCatalogUpdateJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public $payload;
+    public array $payload;
 
     public function __construct(array $payload = [])
     {
         $this->payload = $payload;
     }
 
+    /**
+     * Generates the canonical HMAC-SHA256 webhook signature header value.
+     */
+    public static function signPayload(string $rawBody, string $secret): string
+    {
+        return 'sha256=' . hash_hmac('sha256', $rawBody, $secret);
+    }
+
     public function handle(): void
     {
-        $url = env('NEW_SYSTEM_WEBHOOK_URL', 'http://127.0.0.1:8000/api/webhook/trigger-catalog-sync');
-        
+        $url = trim((string) config('services.catalog_webhook.url', ''));
+
+        if ($url === '') {
+            Log::debug('Skipping catalog update webhook because services.catalog_webhook.url is not configured.');
+
+            return;
+        }
+
+        $body = json_encode($this->payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
+
+        $headers = [
+            'Accept'              => 'application/json',
+            'X-Webhook-Timestamp' => (string) now()->timestamp,
+        ];
+
+        $secret = (string) config('services.catalog_webhook.secret', '');
+        if ($secret !== '') {
+            $headers['X-Webhook-Signature'] = self::signPayload($body, $secret);
+        }
+
         try {
             $response = Http::timeout(10)
-                ->withHeaders([
-                    'Accept' => 'application/json',
-                    'Content-Type' => 'application/json',
-                ])
-                ->post($url, $this->payload);
+                ->withHeaders($headers)
+                ->withBody($body, 'application/json')
+                ->post($url);
 
             if ($response->failed()) {
                 Log::error('Failed to notify new system of catalog update.', [
-                    'url' => $url,
-                    'status' => $response->status(),
-                    'body' => $response->body(),
+                    'url'     => $url,
+                    'status'  => $response->status(),
+                    'body'    => $response->body(),
                     'payload' => $this->payload,
                 ]);
             } else {
                 Log::info('Successfully notified new system of catalog update.', [
-                    'url' => $url,
+                    'url'    => $url,
                     'status' => $response->status(),
                 ]);
             }
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Exception while notifying new system of catalog update: ' . $e->getMessage(), [
-                'url' => $url,
+                'url'     => $url,
                 'payload' => $this->payload,
             ]);
         }

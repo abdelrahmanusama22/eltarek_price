@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\PriceEntry;
+use App\Support\SpreadsheetSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -64,7 +65,7 @@ class PriceEntriesExport implements FromQuery, WithHeadings, WithMapping, WithEv
             }
         }
 
-        return [
+        return SpreadsheetSanitizer::sanitizeRow([
             $record->id,
             filled($record->crm_id) ? $record->crm_id : $record->car?->crm_id,
             $record->brand?->name,
@@ -76,7 +77,7 @@ class PriceEntriesExport implements FromQuery, WithHeadings, WithMapping, WithEv
             $record->is_manual_override ? 'Yes' : 'No',
             $record->hold_status,
             $this->serializeColors($record->available_colors),
-        ];
+        ]);
     }
 
     protected function serializeColors(?array $colors): string

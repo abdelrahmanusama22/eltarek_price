@@ -28,7 +28,7 @@ class PriceListConflictVisibilityTest extends TestCase
         parent::setUp();
         Http::fake();
 
-        $this->salesUser = SalesUser::create([
+        $this->salesUser = SalesUser::forceCreate([
             'name'        => 'Sales Rep',
             'email'       => 'sales@eltarek.test',
             'username'    => 'salesrep',

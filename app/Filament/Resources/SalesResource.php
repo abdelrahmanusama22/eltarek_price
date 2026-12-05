@@ -129,14 +129,15 @@ class SalesResource extends Resource
             ->actions([
                 Action::make('approve')
                     ->action(function (SalesUser $record) {
-                        $record->update(['is_approved' => true]);
+                        abort_unless((bool) auth()->user()?->can('update', $record), 403);
+                        $record->forceFill(['is_approved' => true])->save();
                         Notification::make()
                             ->title('Approved successfully')
                             ->success()
                             ->send();
                     })
                     ->requiresConfirmation()
-                    ->hidden(fn (SalesUser $record) => (bool) $record->is_approved)
+                    ->visible(fn (SalesUser $record): bool => ! (bool) $record->is_approved && (bool) auth()->user()?->can('update', $record))
                     ->color('success')
                     ->icon('heroicon-o-check-circle'),
                 EditAction::make(),

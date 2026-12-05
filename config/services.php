@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    'catalog_export' => [
+        'token' => env('CATALOG_EXPORT_API_TOKEN'),
+    ],
+
+    'catalog_webhook' => [
+        'url'    => env('NEW_SYSTEM_WEBHOOK_URL'),
+        'secret' => env('NEW_SYSTEM_WEBHOOK_SECRET'),
+    ],
+
 ];

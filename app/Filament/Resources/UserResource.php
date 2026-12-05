@@ -71,7 +71,26 @@ class UserResource extends Resource
                     ->label(fn (string $operation) => $operation === 'create' ? 'Password' : 'New Password (leave blank to keep current)'),
 
                 Forms\Components\Select::make('roles')
-                    ->relationship('roles', 'name')
+                    ->relationship(
+                        name: 'roles',
+                        titleAttribute: 'name',
+                        modifyQueryUsing: fn (\Illuminate\Database\Eloquent\Builder $query) => auth()->user()?->hasRole('super_admin')
+                            ? $query
+                            : $query->where('name', '!=', 'super_admin'),
+                    )
+                    ->saveRelationshipsUsing(function (User $record, $state): void {
+                        $roleIds = array_values(array_filter((array) $state));
+
+                        // Server-side guard: non-super_admin cannot assign or revoke super_admin
+                        if (! auth()->user()?->hasRole('super_admin')) {
+                            $superAdminRoleId = \Spatie\Permission\Models\Role::where('name', 'super_admin')->value('id');
+                            if ($superAdminRoleId !== null && in_array((int) $superAdminRoleId, array_map('intval', $roleIds), true)) {
+                                abort(403, 'غير مصرّح بتعيين دور مدير النظام (Super Admin).');
+                            }
+                        }
+
+                        $record->roles()->sync($roleIds);
+                    })
                     ->multiple()
                     ->preload()
                     ->required()
@@ -80,7 +99,11 @@ class UserResource extends Resource
 
                 Forms\Components\Toggle::make('all_brands')
                     ->label('All Brands (كل الماركات)')
-                    ->helperText('تفعيل صلاحية الوصول لجميع الماركات الحالية والمستقبلية تلقائياً بدون الحاجة لاختيار كل ماركة على حدة.')
+                    ->helperText(fn (): string => auth()->user()?->hasRole('super_admin')
+                        ? 'تفعيل صلاحية الوصول لجميع الماركات الحالية والمستقبلية تلقائياً بدون الحاجة لاختيار كل ماركة على حدة.'
+                        : 'صلاحية تفعيل الوصول لكل الماركات مقتصرة على مدير النظام (Super Admin) فقط.')
+                    ->disabled(fn (): bool => ! (bool) auth()->user()?->hasRole('super_admin'))
+                    ->dehydrated(fn (): bool => (bool) auth()->user()?->hasRole('super_admin'))
                     ->default(false)
                     ->live()
                     ->columnSpanFull(),

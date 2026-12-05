@@ -25,16 +25,17 @@ class CashbackCalculatorPage extends Component
             $car = Car::with(['brand', 'priceEntry'])->find($carId);
 
             if ($car) {
-                $this->selectedCarId = $car->id;
-                $this->initialVehicleLabel = trim(implode(' • ', array_filter([
-                    $car->brand?->name,
-                    $car->model_name,
-                    $car->model_sales_code,
-                    $car->year,
-                ])));
-
                 $entry = $car->resolvePriceEntry();
-                if ($entry) {
+                // Only expose pricing for publicly available (`NO`) vehicles; never leak Wishing List / YES / STOP prices
+                if ($entry && $entry->hold_status === 'NO') {
+                    $this->selectedCarId = $car->id;
+                    $this->initialVehicleLabel = trim(implode(' • ', array_filter([
+                        $car->brand?->name,
+                        $car->model_name,
+                        $car->model_sales_code,
+                        $car->year,
+                    ])));
+
                     $resolvedPrice = $entry->total_price > 0
                         ? (float) $entry->total_price
                         : (float) $entry->execution_price;
@@ -47,7 +48,7 @@ class CashbackCalculatorPage extends Component
         } elseif ($priceEntryId) {
             $entry = PriceEntry::with(['brand', 'car'])->find($priceEntryId);
 
-            if ($entry) {
+            if ($entry && $entry->hold_status === 'NO') {
                 $this->selectedCarId = $entry->car?->id ?? $entry->id;
                 $this->initialVehicleLabel = trim(implode(' • ', array_filter([
                     $entry->brand?->name,
@@ -77,9 +78,10 @@ class CashbackCalculatorPage extends Component
 
     public function render()
     {
+        // Only serialize publicly priced (`NO`) vehicles into client-side JS (never leak Wishing List / YES / STOP prices)
         $vehicles = PriceEntry::query()
             ->with(['brand', 'car'])
-            ->whereIn('hold_status', ['NO', 'Wishing List'])
+            ->where('hold_status', 'NO')
             ->get()
             ->map(function (PriceEntry $entry): ?array {
                 $price = $entry->total_price > 0

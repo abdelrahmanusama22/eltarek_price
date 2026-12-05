@@ -9,6 +9,22 @@
             }
 
             $currentModelLabel = $selectedModelName ?: '-- Choose a Model --';
+
+            $brandOptions = collect([['id' => '', 'name' => '-- View All Brands --']])
+                ->concat($brands->map(fn ($brand) => [
+                    'id' => (string) $brand->id,
+                    'name' => (string) $brand->name,
+                ]))
+                ->values()
+                ->all();
+
+            $modelOptions = collect([['id' => '', 'name' => '-- Choose a Model --']])
+                ->concat(collect($availableModelNames)->map(fn ($model) => [
+                    'id' => (string) $model,
+                    'name' => (string) $model,
+                ]))
+                ->values()
+                ->all();
         @endphp
         
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -18,13 +34,8 @@
                 <div x-data="{
                     open: false,
                     search: '',
-                    selectedLabel: '{{ addslashes($currentBrandLabel) }}',
-                    options: [
-                        { id: '', name: '-- View All Brands --' },
-                        @foreach($brands as $brand)
-                            { id: '{{ $brand->id }}', name: '{{ addslashes($brand->name) }}' },
-                        @endforeach
-                    ],
+                    selectedLabel: {{ \Illuminate\Support\Js::from($currentBrandLabel) }},
+                    options: {{ \Illuminate\Support\Js::from($brandOptions) }},
                     get filteredOptions() {
                         if (this.search === '') return this.options;
                         return this.options.filter(option => option.name.toLowerCase().includes(this.search.toLowerCase()));
@@ -86,16 +97,11 @@
             <!-- Model Selection -->
             <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-2">Filter by Model</label>
-                <div wire:key="model-wrapper-{{ $selectedBrand ?? 'default' }}" x-data="{
+                <div wire:key="model-wrapper-{{ md5((string) ($selectedBrand ?? 'default')) }}" x-data="{
                     open: false,
                     search: '',
-                    selectedLabel: '{{ addslashes($currentModelLabel) }}',
-                    options: [
-                        { id: '', name: '-- Choose a Model --' },
-                        @foreach($availableModelNames as $model)
-                            { id: '{{ addslashes($model) }}', name: '{{ addslashes($model) }}' },
-                        @endforeach
-                    ],
+                    selectedLabel: {{ \Illuminate\Support\Js::from($currentModelLabel) }},
+                    options: {{ \Illuminate\Support\Js::from($modelOptions) }},
                     get filteredOptions() {
                         if (this.search === '') return this.options;
                         return this.options.filter(option => option.name.toLowerCase().includes(this.search.toLowerCase()));

@@ -271,6 +271,10 @@ class BulkOfferResource extends Resource
 
                 Tables\Columns\ToggleColumn::make('is_active')
                     ->label('Active')
+                    ->disabled(fn (BulkOffer $record): bool => ! (bool) auth()->user()?->can('update', $record))
+                    ->beforeStateUpdated(function (BulkOffer $record): void {
+                        abort_unless((bool) auth()->user()?->can('update', $record), 403);
+                    })
                     ->afterStateUpdated(function (BulkOffer $record, $state) {
                         // BulkOfferObserver::updated() already deactivated/synced affected vehicles
                         $record->refresh();
@@ -340,10 +344,12 @@ class BulkOfferResource extends Resource
                     ->icon('heroicon-m-arrow-path')
                     ->color('success')
                     ->tooltip('Re-scans vehicles and applies this offer to any newly matching cars')
+                    ->visible(fn (BulkOffer $record): bool => (bool) auth()->user()?->can('update', $record))
                     ->requiresConfirmation()
                     ->modalHeading('Synchronize Offer Across Catalog')
                     ->modalDescription('This will re-evaluate target scope and exclusion rules, updating all matching vehicles.')
                     ->action(function (BulkOffer $record) {
+                        abort_unless((bool) auth()->user()?->can('update', $record), 403);
                         $count = BulkOfferManager::sync($record);
                         Notification::make()
                             ->title("Successfully synchronized offer across {$count} vehicles.")
@@ -356,10 +362,12 @@ class BulkOfferResource extends Resource
                     ->label('Revert & Delete')
                     ->icon('heroicon-m-trash')
                     ->color('danger')
+                    ->visible(fn (BulkOffer $record): bool => (bool) auth()->user()?->can('delete', $record))
                     ->requiresConfirmation()
                     ->modalHeading(fn (BulkOffer $record) => "Delete & Revert: {$record->title}")
                     ->modalDescription(fn (BulkOffer $record) => "Are you sure? This will permanently remove this offer from all {$record->vehicles_count} bound vehicles, stripping the discount/markup and cleaning up the audit trail.")
                     ->action(function (BulkOffer $record) {
+                        abort_unless((bool) auth()->user()?->can('delete', $record), 403);
                         $revertedCount = BulkOfferManager::revert($record);
                         $record->delete();
 
@@ -375,10 +383,13 @@ class BulkOfferResource extends Resource
                         ->label('Revert & Delete Selected')
                         ->icon('heroicon-o-trash')
                         ->color('danger')
+                        ->visible(fn (): bool => (bool) auth()->user()?->can('deleteAny', BulkOffer::class))
                         ->requiresConfirmation()
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
+                            abort_unless((bool) auth()->user()?->can('deleteAny', BulkOffer::class), 403);
                             $totalReverted = 0;
                             foreach ($records as $record) {
+                                abort_unless((bool) auth()->user()?->can('delete', $record), 403);
                                 $totalReverted += BulkOfferManager::revert($record);
                                 $record->delete();
                             }

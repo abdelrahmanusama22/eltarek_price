@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\PriceEntry;
+use App\Support\SpreadsheetSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -83,7 +84,7 @@ class DynamicPriceListExport implements FromQuery, WithHeadings, WithMapping, Sh
             'السعر + 5%',
             '3M',
             'Conflict Status',
-        ], $this->uniqueOffers);
+        ], SpreadsheetSanitizer::sanitizeRow($this->uniqueOffers));
 
         return [
             ['Export Date: ' . now()->format('d-m-Y') . ' (All Price List Records — Conflicts Highlighted)'],
@@ -144,7 +145,7 @@ class DynamicPriceListExport implements FromQuery, WithHeadings, WithMapping, Sh
 
         $this->currentRow++;
 
-        return $mapped;
+        return SpreadsheetSanitizer::sanitizeRow($mapped);
     }
 
     public function registerEvents(): array

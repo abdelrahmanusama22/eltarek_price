@@ -46,15 +46,16 @@ class Register extends Component
             'password' => ['required', 'confirmed', Password::min(8)->letters()->mixedCase()->numbers()->symbols()->uncompromised()],
         ]);
 
-        $salesUser = SalesUser::create([
-            'name' => $this->name,
-            'email' => $this->email,
-            'phone' => $this->phone,
+        $salesUser = new SalesUser([
+            'name'      => $this->name,
+            'email'     => $this->email,
+            'phone'     => $this->phone,
             'branch_id' => $this->branch_id,
-            'username' => explode('@', $this->email)[0] . rand(1000, 9999), // Generate a fallback username
-            'password' => Hash::make($this->password),
-            'is_approved' => false,
+            'username'  => explode('@', $this->email)[0] . rand(1000, 9999), // Generate a fallback username
+            'password'  => Hash::make($this->password),
         ]);
+        $salesUser->is_approved = false;
+        $salesUser->save();
 
         // Send Filament Notification to Admins
         $admins = User::all(); // Assuming all Users in User model are admins, or filter if necessary

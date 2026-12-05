@@ -19,6 +19,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Maatwebsite\Excel\Facades\Excel;
 use Spatie\Activitylog\Models\Activity;
@@ -29,15 +30,33 @@ class PriceHistoryTable extends Component implements HasActions, HasSchemas, Has
     use InteractsWithSchemas;
     use InteractsWithTable;
 
+    #[Locked]
     public int $recordId;
 
     public function mount(int $recordId): void
     {
+        $this->authorizeHistoryAccess();
         $this->recordId = $recordId;
+        // Verify record is within the current user's authorized brand scope immediately
+        $this->getRecord();
+    }
+
+    protected function authorizeHistoryAccess(): void
+    {
+        $user = auth()->user();
+        $authorized = $user && (
+            (method_exists($user, 'hasRole') && $user->hasRole('super_admin'))
+            || $user->can('ViewAny:PriceEntry')
+            || $user->can('View:PriceEntry')
+        );
+
+        abort_unless($authorized, 403);
     }
 
     protected function getRecord(): PriceEntry
     {
+        $this->authorizeHistoryAccess();
+
         // Resolved through the resource's scoped query so brand scoping still applies.
         return \App\Filament\Resources\PriceEntryResource::getEloquentQuery()
             ->with('car.brand')

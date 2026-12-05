@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\Car;
+use App\Support\SpreadsheetSanitizer;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -16,7 +17,7 @@ class CarExcelExport implements FromQuery, WithMapping, WithHeadings
 
     public function map($car): array
     {
-        return [
+        return SpreadsheetSanitizer::sanitizeRow([
             $car->id,
             $car->brand_id,
             $car->brand?->name,
@@ -26,7 +27,7 @@ class CarExcelExport implements FromQuery, WithMapping, WithHeadings
             $car->year,
             $car->official_price,
             $car->crm_hold_status,
-        ];
+        ]);
     }
 
     public function headings(): array

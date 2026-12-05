@@ -12,26 +12,8 @@
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/icons/icon-192x192.png') }}">
     
-    <!-- Tailwind CSS (Play CDN for rapid UI) -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- Custom Tailwind Configuration for Red/White Theme -->
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        primary: '#dc2626', // Red-600
-                        'primary-dark': '#b91c1c', // Red-700
-                        'primary-light': '#fef2f2', // Red-50
-                    },
-                    fontFamily: {
-                        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
+    <!-- Compiled Local Tailwind CSS -->
+    @vite(['resources/css/app.css'])
     
     <!-- Optional: Google Fonts for cleaner typography -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -101,10 +83,19 @@
                         </svg>
                         <span class="text-sm">Hot Deals</span>
                     </a>
-                    <div class="hidden sm:flex flex-col text-right border-l border-gray-200 pl-6">
-                        <span class="text-sm font-semibold text-gray-900">{{ Auth::guard('sales')->user()->name }}</span>
-                        <span class="text-xs text-gray-500">Sales Representative</span>
-                    </div>
+                    <a
+                        href="{{ route('sales.profile') }}"
+                        class="hidden sm:flex items-center gap-2.5 text-right border-l border-gray-200 pl-5 group {{ request()->routeIs('sales.profile') ? 'text-primary' : 'text-gray-900 hover:text-primary' }} transition-colors"
+                        title="الملف الشخصي"
+                    >
+                        <div class="flex flex-col text-right">
+                            <span class="text-sm font-semibold group-hover:text-primary transition-colors">{{ Auth::guard('sales')->user()->name }}</span>
+                            <span class="text-xs text-gray-500">الملف الشخصي • Sales Rep</span>
+                        </div>
+                        <span class="w-8 h-8 rounded-full {{ request()->routeIs('sales.profile') ? 'bg-primary text-white' : 'bg-red-50 text-primary group-hover:bg-primary group-hover:text-white' }} flex items-center justify-center text-xs font-bold transition-colors">
+                            {{ mb_strtoupper(mb_substr(Auth::guard('sales')->user()->name, 0, 1)) }}
+                        </span>
+                    </a>
                     <form method="POST" action="{{ route('sales.logout') }}" class="inline">
                         @csrf
                         <button type="submit" class="p-2 text-gray-500 hover:text-primary transition-colors focus:outline-none" title="Log Out">
@@ -157,6 +148,12 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
             </svg>
             <span class="text-[10px] font-medium mt-1 text-center leading-none">Cashback</span>
+        </a>
+        <a href="{{ route('sales.profile') }}" class="flex flex-col items-center {{ request()->routeIs('sales.profile') ? 'text-primary' : 'text-gray-500 hover:text-primary' }} transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+            <span class="text-[10px] font-medium mt-1 text-center leading-none">Profile</span>
         </a>
         <form method="POST" action="{{ route('sales.logout') }}" class="flex flex-col items-center text-gray-500 hover:text-primary transition-colors cursor-pointer m-0 p-0">
             @csrf

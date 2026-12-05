@@ -76,6 +76,20 @@ class CarPriceDetail extends Component
             abort(404);
         }
 
+        // Enforce Sales Portal visibility rules: never expose hidden (YES) or stopped (STOP) vehicles
+        $visibleStatuses = ['NO', 'Wishing List'];
+        if ($car->priceEntry) {
+            $status = (string) ($car->priceEntry->hold_status ?? 'NO');
+            if (! in_array($status, $visibleStatuses, true)) {
+                abort(404);
+            }
+        } elseif (filled($car->crm_hold_status)) {
+            $crmStatus = (string) $car->crm_hold_status;
+            if (! in_array($crmStatus, $visibleStatuses, true)) {
+                abort(404);
+            }
+        }
+
         $portalSettings = \App\Models\SystemSetting::getSalesPortalSettings();
 
         return view('livewire.sales.car-price-detail', [
