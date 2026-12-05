@@ -74,9 +74,50 @@ class Car extends Model
 
     /**
      * The single price entry record for this car (Single Source of Truth).
+     * Symmetric with PriceEntry::car() which joins on `model_sales_code`, so
+     * re-synced or car_id-null PriceEntries remain linked to their Car.
      */
     public function priceEntry(): HasOne
     {
-        return $this->hasOne(PriceEntry::class);
+        return $this->hasOne(PriceEntry::class, 'model_sales_code', 'model_sales_code');
+    }
+
+    /**
+     * Resolves the authoritative PriceEntry for this Car even if `car_id` is null/stale
+     * or if `model_sales_code` has a casing/whitespace/CRM-conflict discrepancy.
+     */
+    public function resolvePriceEntry(): ?PriceEntry
+    {
+        $entry = $this->relationLoaded('priceEntry')
+            ? $this->getRelation('priceEntry')
+            : $this->priceEntry()->first();
+
+        if ($entry) {
+            return $entry;
+        }
+
+        if ($this->exists && $this->id !== null) {
+            $byCarId = PriceEntry::where('car_id', $this->id)->first();
+            if ($byCarId) {
+                return $byCarId;
+            }
+        }
+
+        if (filled($this->crm_id)) {
+            $byCrmId = PriceEntry::where('crm_id', trim((string) $this->crm_id))->first();
+            if ($byCrmId) {
+                return $byCrmId;
+            }
+        }
+
+        if (filled($this->model_sales_code)) {
+            $normalizedCode = mb_strtolower(trim((string) $this->model_sales_code));
+            $byNormalizedCode = PriceEntry::whereRaw('LOWER(TRIM(model_sales_code)) = ?', [$normalizedCode])->first();
+            if ($byNormalizedCode) {
+                return $byNormalizedCode;
+            }
+        }
+
+        return null;
     }
 }

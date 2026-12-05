@@ -62,7 +62,7 @@ class AppServiceProvider extends ServiceProvider
                 }
             }
 
-            return $user->hasRole('super_admin') ? true : null;
+            return (method_exists($user, 'hasRole') && $user->hasRole('super_admin')) ? true : null;
         });
 
 

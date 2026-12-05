@@ -336,4 +336,105 @@ class PriceListConflictVisibilityTest extends TestCase
         $this->assertContains($conflictedActive->id, $managerIds);
         $this->assertNotContains($stoppedEntry->id, $managerIds);
     }
+
+    public function test_sales_price_detail_renders_pricing_when_car_id_is_null_or_stale_and_shows_empty_only_when_unpriced(): void
+    {
+        $brand = Brand::create(['name' => 'MG']);
+
+        // 1. Car exists, and PriceEntry matches by model_sales_code with car_id = NULL
+        //    (common after cars table is cleared & re-synced from CRM)
+        $car = Car::create([
+            'crm_id'           => 'CRM-MG-NULL-CARID',
+            'brand_id'         => $brand->id,
+            'model_name'       => 'MG 5',
+            'model_sales_code' => 'MG-5-LUX-2026',
+            'year'             => 2026,
+            'official_price'   => 950_000,
+            'crm_hold_status'  => 'NO',
+        ]);
+
+        $entry = PriceEntry::create([
+            'car_id'           => null,
+            'crm_id'           => 'CRM-MG-NULL-CARID',
+            'brand_id'         => $brand->id,
+            'model_name'       => 'MG 5',
+            'model_sales_code' => 'MG-5-LUX-2026',
+            'year'             => 2026,
+            'official_price'   => 950_000,
+            'execution_price'  => 995_000,
+            'hold_status'      => 'NO',
+            'available_colors' => [
+                ['color_name' => 'ابيض', 'color_code' => '#FFFFFF', 'stock_count' => 3],
+            ],
+        ]);
+
+        // Model card page renders execution price, color, and links to /sales/price/{car->id}
+        $this->actingAs($this->salesUser, 'sales')
+            ->get(route('sales.models', ['brand' => $brand->id, 'model_name' => 'MG 5']))
+            ->assertOk()
+            ->assertSee('MG-5-LUX-2026')
+            ->assertSee('995,000')
+            ->assertSee('ابيض')
+            ->assertSee(route('sales.price', $car));
+
+        // Clicking into /sales/price/{car->id} MUST render full pricing data (NOT "No Pricing Data")
+        $this->actingAs($this->salesUser, 'sales')
+            ->get(route('sales.price', $car))
+            ->assertOk()
+            ->assertDontSee('No Pricing Data')
+            ->assertSee('MG-5-LUX-2026')
+            ->assertSee('950,000')
+            ->assertSee('ابيض');
+
+        // Cashback calculator shortcut ?car={id} also resolves the PriceEntry cleanly
+        $this->actingAs($this->salesUser, 'sales')
+            ->get(route('sales.cashback-calculator', ['car' => $car->id]))
+            ->assertOk()
+            ->assertSee('995000');
+
+        // 2. Fallback by crm_id when car_id is null AND model_sales_code differs
+        $crmConflictCar = Car::create([
+            'crm_id'           => 'CRM-MG-CODE-DRIFT',
+            'brand_id'         => $brand->id,
+            'model_name'       => 'ZS',
+            'model_sales_code' => 'MG-ZS-CRM-CODE',
+            'year'             => 2026,
+            'official_price'   => 1_100_000,
+            'crm_hold_status'  => 'NO',
+        ]);
+
+        PriceEntry::create([
+            'car_id'           => null,
+            'crm_id'           => 'CRM-MG-CODE-DRIFT',
+            'brand_id'         => $brand->id,
+            'model_name'       => 'ZS',
+            'model_sales_code' => 'MG-ZS-LOCAL-CODE',
+            'year'             => 2026,
+            'official_price'   => 1_120_000,
+            'execution_price'  => 1_180_000,
+            'hold_status'      => 'NO',
+        ]);
+
+        $this->actingAs($this->salesUser, 'sales')
+            ->get(route('sales.price', $crmConflictCar))
+            ->assertOk()
+            ->assertDontSee('No Pricing Data')
+            ->assertSee('1,120,000');
+
+        // 3. Genuinely unpriced Car (no PriceEntry anywhere) STILL shows "No Pricing Data"
+        $unpricedCar = Car::create([
+            'crm_id'           => 'CRM-UNPRICED-99',
+            'brand_id'         => $brand->id,
+            'model_name'       => 'RX5',
+            'model_sales_code' => 'MG-RX5-UNPRICED',
+            'year'             => 2026,
+            'official_price'   => 0,
+            'crm_hold_status'  => 'NO',
+        ]);
+
+        $this->actingAs($this->salesUser, 'sales')
+            ->get(route('sales.price', $unpricedCar))
+            ->assertOk()
+            ->assertSee('No Pricing Data');
+    }
 }
