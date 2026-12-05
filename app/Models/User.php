@@ -57,19 +57,23 @@ class User extends Authenticatable implements FilamentUser
 
     /**
      * Determines whether the user may access the Filament Admin Panel.
-     * Sales-only and unprivileged accounts without assigned roles/permissions are denied.
+     *
+     * Panel access is governed by Spatie roles/permissions (the legacy `users.role`
+     * column defaults to `'sales'` in the schema and is not updated by Filament/Shield).
+     * Sales-only accounts and unprivileged accounts without admin roles/permissions are denied.
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        if ($this->isSales() || strtolower((string) $this->role) === 'sales') {
-            return false;
-        }
-
         if ($this->isSuperAdmin()) {
             return true;
         }
 
-        return $this->roles()->exists() || $this->permissions()->exists();
+        if ($this->isSales()) {
+            return false;
+        }
+
+        return $this->roles()->where('name', '!=', 'sales')->exists()
+            || $this->permissions()->exists();
     }
 
     // -------------------------------------------------------------------------

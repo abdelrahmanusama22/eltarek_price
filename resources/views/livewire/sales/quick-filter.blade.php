@@ -32,9 +32,9 @@
         
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- Brand Selection -->
-            <div wire:ignore.self>
+            <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-2">Filter by Brand</label>
-                <div x-data="{
+                <div wire:key="brand-wrapper-{{ md5((string) ($selectedBrand ?? 'all')) }}" x-data="{
                     open: false,
                     search: '',
                     selectedLabel: {{ \Illuminate\Support\Js::from($currentBrandLabel) }},
@@ -100,7 +100,7 @@
             <!-- Model Selection -->
             <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-2">Filter by Model</label>
-                <div wire:key="model-wrapper-{{ md5((string) ($selectedBrand ?? 'default')) }}" x-data="{
+                <div wire:key="model-wrapper-{{ md5((string) ($selectedBrand ?? 'default') . '|' . (string) ($selectedModelName ?? 'all')) }}" x-data="{
                     open: false,
                     search: '',
                     selectedLabel: {{ \Illuminate\Support\Js::from($currentModelLabel) }},
@@ -174,6 +174,45 @@
     </div>
 
     @if($selectedModelName)
+        @php
+            $activeBrandName = $activeBrand
+                ? (is_array($activeBrand) ? (string) ($activeBrand['name'] ?? '') : (string) $activeBrand->name)
+                : null;
+        @endphp
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-gray-200">
+            <div>
+                <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    @if($activeBrandName)
+                        <span>{{ $activeBrandName }}</span>
+                        <span>/</span>
+                    @endif
+                    <span class="text-primary">Selected Model</span>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-900 mt-0.5">{{ $selectedModelName }}</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                @if($activeBrandName)
+                    <button
+                        type="button"
+                        wire:click="clearModel"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold text-gray-700 bg-white border border-gray-300 hover:border-primary hover:text-primary shadow-sm transition-colors cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                        </svg>
+                        <span>All {{ $activeBrandName }} Models</span>
+                    </button>
+                @endif
+                <button
+                    type="button"
+                    wire:click="clearFilters"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors cursor-pointer"
+                >
+                    <span>All Brands</span>
+                </button>
+            </div>
+        </div>
+
         @if(count($results) > 0)
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 @foreach($results as $entry)
@@ -258,14 +297,109 @@
             </div>
         @endif
     @elseif($selectedBrand)
-        <div class="text-center py-12">
-            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gray-100 text-gray-400 mb-4">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-                </svg>
+        @php
+            $activeBrandName = $activeBrand
+                ? (is_array($activeBrand) ? (string) ($activeBrand['name'] ?? '') : (string) $activeBrand->name)
+                : $currentBrandLabel;
+            $activeBrandLogo = $activeBrand
+                ? (is_array($activeBrand) ? ($activeBrand['logo'] ?? null) : ($activeBrand->logo ?? null))
+                : null;
+        @endphp
+
+        <!-- Selected Brand Models Header -->
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6 pb-5 border-b border-gray-200">
+            <div class="flex items-center gap-4">
+                @if($activeBrandLogo)
+                    <div class="w-14 h-14 bg-white rounded-lg shadow-sm border border-gray-100 p-2 flex items-center justify-center shrink-0">
+                        <img src="{{ Storage::url($activeBrandLogo) }}" alt="{{ $activeBrandName }}" class="max-w-full max-h-full object-contain">
+                    </div>
+                @endif
+                <div>
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <h2 class="text-2xl font-bold text-gray-900 tracking-tight">{{ $activeBrandName }} Models</h2>
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-primary border border-red-100">
+                            {{ count($brandModels) }} {{ \Illuminate\Support\Str::plural('Model', count($brandModels)) }}
+                        </span>
+                    </div>
+                    <p class="text-sm text-gray-500 mt-1">Select a model below or from the filter above to view available sales codes and pricing.</p>
+                </div>
             </div>
-            <p class="text-gray-500 font-medium">Select a model to see available inventory.</p>
+
+            <button
+                type="button"
+                wire:click="clearFilters"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold text-gray-700 bg-white border border-gray-300 hover:border-primary hover:text-primary shadow-sm transition-colors cursor-pointer"
+            >
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span>All Brands</span>
+            </button>
         </div>
+
+        @if(count($brandModels) > 0)
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                @foreach($brandModels as $modelCard)
+                    <button
+                        type="button"
+                        wire:key="brand-model-card-{{ md5($modelCard['name']) }}"
+                        wire:click="selectModel({{ \Illuminate\Support\Js::from($modelCard['name']) }})"
+                        class="group block w-full text-left bg-white p-6 rounded-xl shadow-sm border border-gray-200 hover:border-primary hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 relative overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                        <!-- Accent strip -->
+                        <div class="absolute top-0 left-0 w-1 h-full bg-gray-200 group-hover:bg-primary transition-colors"></div>
+
+                        <div class="pl-2 flex flex-col h-full justify-between gap-4">
+                            <div>
+                                <div class="flex items-start justify-between gap-2">
+                                    <h3 class="text-lg font-bold text-gray-900 group-hover:text-primary transition-colors leading-snug">
+                                        {{ $modelCard['name'] }}
+                                    </h3>
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600 shrink-0">
+                                        {{ $modelCard['entries_count'] }} {{ \Illuminate\Support\Str::plural('Code', $modelCard['entries_count']) }}
+                                    </span>
+                                </div>
+
+                                <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+                                    @if($modelCard['is_wishing_list_only'])
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-yellow-50 text-yellow-800 border border-yellow-200">
+                                            Wishing List
+                                        </span>
+                                    @elseif($modelCard['starting_price'] !== null)
+                                        <span class="text-xs text-gray-500">
+                                            From <span class="font-semibold text-gray-800">{{ number_format($modelCard['starting_price'], 0) }} EGP</span>
+                                        </span>
+                                    @endif
+
+                                    @if($modelCard['has_offers'])
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-green-50 text-green-700 border border-green-200">
+                                            Offers
+                                        </span>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="flex items-center text-sm font-medium text-primary pt-1">
+                                <span>View Sales Codes</span>
+                                <svg class="ml-1 w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                </svg>
+                            </div>
+                        </div>
+                    </button>
+                @endforeach
+            </div>
+        @else
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-12 text-center">
+                <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                </div>
+                <h3 class="text-lg font-medium text-gray-900">No Models Available</h3>
+                <p class="mt-2 text-gray-500 max-w-sm mx-auto">There are no models currently available for {{ $activeBrandName }}.</p>
+            </div>
+        @endif
     @else
         <!-- Default State: Render standard anchor links to step-by-step flow -->
         @if($displayBrands->isEmpty())

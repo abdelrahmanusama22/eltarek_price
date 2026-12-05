@@ -121,23 +121,49 @@ class SecurityHardeningTest extends TestCase
     {
         $panel = Filament::getPanel('admin');
 
-        $salesRoleUser = User::factory()->create(['role' => 'sales', 'username' => 'sales_col_user']);
+        // Legacy `role = 'sales'` user with NO Spatie roles/permissions is blocked
+        $salesRoleUser = User::factory()->create(['role' => 'sales', 'username' => 'sales_col_user'])->fresh();
         $this->assertFalse($salesRoleUser->canAccessPanel($panel));
 
+        // User with Spatie `sales` role is blocked
         $spatieSalesRole = Role::firstOrCreate(['name' => 'sales', 'guard_name' => 'web']);
         $spatieSalesUser = User::factory()->create(['username' => 'spatie_sales_user']);
         $spatieSalesUser->assignRole($spatieSalesRole);
-        $this->assertFalse($spatieSalesUser->canAccessPanel($panel));
+        $this->assertFalse($spatieSalesUser->fresh()->canAccessPanel($panel));
 
-        $rolelessUser = User::factory()->create(['username' => 'roleless_user']);
+        // Roleless user (even with DB default role='sales') is blocked
+        $rolelessUser = User::factory()->create(['username' => 'roleless_user'])->fresh();
         $this->assertFalse($rolelessUser->canAccessPanel($panel));
 
-        $this->assertTrue($this->superAdmin->canAccessPanel($panel));
+        // Super admin loaded fresh from DB (where legacy `users.role` defaults to 'sales') IS allowed
+        $freshSuperAdmin = $this->superAdmin->fresh();
+        $this->assertSame('sales', $freshSuperAdmin->role);
+        $this->assertTrue($freshSuperAdmin->canAccessPanel($panel));
 
+        // Brand Manager loaded fresh from DB (where legacy `users.role` defaults to 'sales') IS allowed
         $staffRole = Role::firstOrCreate(['name' => 'Brand Manager', 'guard_name' => 'web']);
         $staffUser = User::factory()->create(['username' => 'bm_user']);
         $staffUser->assignRole($staffRole);
-        $this->assertTrue($staffUser->canAccessPanel($panel));
+        $this->assertTrue($staffUser->fresh()->canAccessPanel($panel));
+
+        // End-to-end Filament Login works for super_admin with DB default role='sales'
+        $loginAdmin = User::factory()->create([
+            'email'    => 'admin-login@admin.com',
+            'username' => 'admin_login_test',
+            'password' => 'SecretPass123!',
+        ]);
+        $loginAdmin->assignRole($this->superAdminRole);
+
+        Livewire::test(\Filament\Auth\Pages\Login::class)
+            ->fillForm([
+                'email'    => 'admin-login@admin.com',
+                'password' => 'SecretPass123!',
+            ])
+            ->call('authenticate')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(Filament::getUrl());
+
+        $this->assertAuthenticatedAs($loginAdmin);
     }
 
     public function test_p0_non_super_admin_cannot_escalate_to_super_admin_or_enable_all_brands(): void
