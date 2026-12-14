@@ -26,7 +26,22 @@ class BrandResource extends Resource
 
     public static function getNavigationGroup(): string|\UnitEnum|null
     {
-        return 'Catalog';
+        return __('admin.nav_groups.catalog');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('admin.nav.brands');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin.nav.brand');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin.nav.brands');
     }
 
     public static function getNavigationSort(): ?int
@@ -62,15 +77,16 @@ class BrandResource extends Resource
     {
         return $form->schema([
             Forms\Components\TextInput::make('name')
-                ->label('Brand Name')
+                ->label(__('admin.brand.name'))
                 ->required()
                 ->unique(ignoreRecord: true)
                 ->validationMessages([
-                    'unique'   => 'اسم الماركة مسجّل بالفعل في النظام، يرجى اختيار اسم مختلف.',
-                    'required' => 'يرجى إدخال اسم الماركة.',
+                    'unique'   => __('admin.brand.name_unique'),
+                    'required' => __('admin.brand.name_required'),
                 ])
                 ->maxLength(255),
             Forms\Components\FileUpload::make('logo')
+                ->label(__('admin.brand.logo'))
                 ->image()
                 ->disk('public')
                 ->directory('brands/logos')
@@ -84,24 +100,26 @@ class BrandResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\ImageColumn::make('logo')
+                    ->label(__('admin.brand.logo'))
                     ->square(),
 
                 Tables\Columns\TextColumn::make('name')
-                    ->label('Brand Name')
+                    ->label(__('admin.brand.name'))
                     ->searchable()
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('cars_count')
-                    ->label('Cars')
+                    ->label(__('admin.brand.cars_count'))
                     ->counts('cars')
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('users_count')
-                    ->label('Managers')
+                    ->label(__('admin.brand.managers'))
                     ->counts('users')
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('created_at')
+                    ->label(__('admin.common.created_at'))
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -109,10 +127,10 @@ class BrandResource extends Resource
             ->headerActions([
                 ImportAction::make()
                     ->importer(BrandImporter::class)
-                    ->label('Import from Excel/CSV'),
+                    ->label(__('admin.common.import_excel')),
                 ExportAction::make()
                     ->exporter(BrandExporter::class)
-                    ->label('Export to Excel'),
+                    ->label(__('admin.common.export_excel')),
             ])
             ->actions([
                 Actions\EditAction::make(),

@@ -113,7 +113,7 @@ class DynamicOffersOnlyRoleTest extends TestCase
 
         Livewire::test(EditPriceEntry::class, ['record' => $this->entry->getKey()])
             ->assertOk()
-            ->assertSee('صلاحية تعديل العروض الديناميكية فقط')
+            ->assertSee(__('admin.price_entry.offers_only_title'))
             ->assertSee('Price Entry')
             ->assertSee('CRM ID')
             ->assertSee('Model Name')
@@ -388,7 +388,7 @@ class DynamicOffersOnlyRoleTest extends TestCase
         // User table displays the All Brands badge cleanly
         Livewire::test(ListUsers::class)
             ->assertOk()
-            ->assertSee('All Brands (كل الماركات)');
+            ->assertSee(__('admin.user.all_brands_badge'));
 
         // Newly added brand later is ALSO automatically visible
         $mercedes = Brand::create(['name' => 'Mercedes']);

@@ -28,7 +28,22 @@ class CarResource extends Resource
 
     public static function getNavigationGroup(): string|\UnitEnum|null
     {
-        return 'Catalog';
+        return __('admin.nav_groups.catalog');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('admin.nav.cars');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin.nav.car');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin.nav.cars');
     }
 
     public static function getNavigationSort(): ?int
@@ -68,19 +83,19 @@ class CarResource extends Resource
     public static function form(Schema $form): Schema
     {
         return $form->schema([
-            Schemas\Components\Section::make('Car Identity')->schema([
+            Schemas\Components\Section::make(__('admin.car.sec_identity'))->schema([
                 Forms\Components\TextInput::make('crm_id')
-                    ->label('CRM Car ID')
+                    ->label(__('admin.car.crm_car_id'))
                     ->nullable()
                     ->unique(ignoreRecord: true)
                     ->validationMessages([
-                        'unique' => 'معرّف الـ CRM هذا مرتبط بالفعل بسيارة أخرى في النظام.',
+                        'unique' => __('admin.car.crm_id_unique'),
                     ])
-                    ->helperText('External CRM ID. Leave blank if not synced yet.')
+                    ->helperText(__('admin.car.crm_id_helper'))
                     ->visible(fn () => auth()->user()?->can('manage_crm_id_car')),
 
                 Forms\Components\Select::make('brand_id')
-                    ->label('Brand')
+                    ->label(__('admin.car.brand'))
                     ->relationship(
                         name: 'brand',
                         titleAttribute: 'name',
@@ -97,52 +112,52 @@ class CarResource extends Resource
                     ->native(false),
 
                 Forms\Components\TextInput::make('model_name')
-                    ->label('Model Name')
+                    ->label(__('admin.car.model_name'))
                     ->required()
                     ->maxLength(255),
 
                 Forms\Components\TextInput::make('category')
-                    ->label('Category')
+                    ->label(__('admin.car.category'))
                     ->nullable()
                     ->maxLength(255),
 
                 Forms\Components\TextInput::make('year')
-                    ->label('Year')
+                    ->label(__('admin.car.year'))
                     ->required()
                     ->numeric()
                     ->minValue(1900)
                     ->maxValue(2100),
 
                 Forms\Components\TextInput::make('model_sales_code')
-                    ->label('Model Sales Code')
+                    ->label(__('admin.car.model_sales_code'))
                     ->required()
                     ->unique(ignoreRecord: true)
                     ->validationMessages([
-                        'unique'   => 'كود البيع (Model Sales Code) مسجّل بالفعل لسيارة أخرى. يرجى تعديل السيارة الموجودة أو إدخال كود مختلف.',
-                        'required' => 'يرجى إدخال كود البيع (Model Sales Code).',
+                        'unique'   => __('admin.car.sales_code_unique'),
+                        'required' => __('admin.car.sales_code_required'),
                     ])
                     ->maxLength(500),
 
                 Forms\Components\TextInput::make('official_price')
-                    ->label('Official Price (EGP)')
+                    ->label(__('admin.car.official_price'))
                     ->required()
                     ->numeric()
                     ->prefix('EGP')
                     ->minValue(0),
 
                 Forms\Components\TextInput::make('execution_price')
-                    ->label('Execution Price (EGP)')
+                    ->label(__('admin.car.execution_price'))
                     ->numeric()
                     ->prefix('EGP')
                     ->minValue(0),
 
                 Forms\Components\Select::make('crm_hold_status')
-                    ->label('CRM Hold Status')
+                    ->label(__('admin.car.crm_hold_status'))
                     ->options([
-                        'NO'           => 'No (Available)',
-                        'YES'          => 'Yes (Hidden)',
-                        'Wishing List' => 'Wishing List (Visible but Prices Hidden)',
-                        'STOP'         => 'STOP — Do Not Sell',
+                        'NO'           => __('admin.hold.no_available'),
+                        'YES'          => __('admin.hold.yes_hidden'),
+                        'Wishing List' => __('admin.hold.wishing_list_full'),
+                        'STOP'         => __('admin.hold.stop_full'),
                     ])
                     ->default('NO')
                     ->required()
@@ -156,57 +171,59 @@ class CarResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('id')
-                    ->label('Internal ID')
+                    ->label(__('admin.car.internal_id'))
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('crm_id')
-                    ->label('CRM ID')
-                    ->placeholder('Not Synced Yet')
+                    ->label(__('admin.price_entry.crm_id'))
+                    ->placeholder(__('admin.car.not_synced'))
                     ->badge()
                     ->color(fn (?string $state): string => $state === null ? 'warning' : 'success')
                     ->searchable()
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('brand.name')
-                    ->label('Brand')
+                    ->label(__('admin.car.brand'))
                     ->badge()
                     ->sortable()
                     ->searchable()
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('model_name')
-                    ->label('Model')
+                    ->label(__('admin.price_entry.model'))
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('model_sales_code')
-                    ->label('Sales Code')
+                    ->label(__('admin.price_entry.sales_code'))
                     ->searchable()
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('year')
+                    ->label(__('admin.car.year'))
                     ->sortable()
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('category')
+                    ->label(__('admin.car.category'))
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('official_price')
-                    ->label('Official Price')
+                    ->label(__('admin.car.official_price_short'))
                     ->money('EGP')
                     ->sortable()
                     ->toggleable(),
 
                 Tables\Columns\SelectColumn::make('crm_hold_status')
-                    ->label('CRM Hold')
+                    ->label(__('admin.car.crm_hold'))
                     ->options([
-                        'NO'           => 'No (Available)',
-                        'YES'          => 'Yes (Hidden)',
-                        'Wishing List' => 'Wishing List',
-                        'STOP'         => 'STOP',
+                        'NO'           => __('admin.hold.no_available'),
+                        'YES'          => __('admin.hold.yes_hidden'),
+                        'Wishing List' => __('admin.hold.wishing_list'),
+                        'STOP'         => __('admin.hold.stop'),
                     ])
                     ->disabled(fn (Car $record): bool => ! (bool) auth()->user()?->can('update', $record))
                     ->beforeStateUpdated(function (Car $record): void {
@@ -216,33 +233,35 @@ class CarResource extends Resource
                     ->toggleable(),
 
                 Tables\Columns\IconColumn::make('has_price_entry')
-                    ->label('Has Price Entry')
+                    ->label(__('admin.car.has_price_entry'))
                     ->boolean()
                     ->getStateUsing(fn (Car $record) => $record->priceEntry !== null)
                     ->toggleable(),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('brand')
+                    ->label(__('admin.car.brand'))
                     ->relationship('brand', 'name')
                     ->searchable()
                     ->preload(),
 
                 Tables\Filters\SelectFilter::make('crm_hold_status')
+                    ->label(__('admin.car.crm_hold_status'))
                     ->options([
-                        'NO'           => 'No (Available)',
-                        'YES'          => 'Yes (Hidden)',
-                        'Wishing List' => 'Wishing List',
-                        'STOP'         => 'STOP',
+                        'NO'           => __('admin.hold.no_available'),
+                        'YES'          => __('admin.hold.yes_hidden'),
+                        'Wishing List' => __('admin.hold.wishing_list'),
+                        'STOP'         => __('admin.hold.stop'),
                     ]),
             ])
             ->headerActions([
                 ImportAction::make()
                     ->importer(CarImporter::class)
-                    ->label('Import from Excel/CSV')
+                    ->label(__('admin.common.import_excel'))
                     ->visible(fn (): bool => (bool) auth()->user()?->can('create', Car::class)),
                 ExportAction::make()
                     ->exporter(CarExporter::class)
-                    ->label('Export to Excel'),
+                    ->label(__('admin.common.export_excel')),
             ])
             ->actions([
                 Actions\EditAction::make(),

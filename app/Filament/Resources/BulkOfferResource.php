@@ -28,7 +28,7 @@ class BulkOfferResource extends Resource
 
     public static function getNavigationGroup(): string|\UnitEnum|null
     {
-        return 'Pricing';
+        return __('admin.nav_groups.pricing');
     }
 
     public static function getNavigationSort(): ?int
@@ -38,60 +38,60 @@ class BulkOfferResource extends Resource
 
     public static function getNavigationLabel(): string
     {
-        return 'Manage Bulk Offers';
+        return __('admin.nav.bulk_offers');
     }
 
     public static function getModelLabel(): string
     {
-        return 'Bulk Offer';
+        return __('admin.nav.bulk_offer');
     }
 
     public static function getPluralModelLabel(): string
     {
-        return 'Manage Bulk Offers';
+        return __('admin.nav.bulk_offers');
     }
 
     public static function form(Schema $schema): Schema
     {
         return $schema->schema([
-            \Filament\Schemas\Components\Section::make('Offer Identity & Calculation')
-                ->description('Specify the unique machine-readable ID, customer-facing title, and calculation basis.')
+            \Filament\Schemas\Components\Section::make(__('admin.bulk_offer.sec_identity'))
+                ->description(__('admin.bulk_offer.sec_identity_desc'))
                 ->schema([
                     Forms\Components\TextInput::make('offer_id')
-                        ->label('Offer Slug (ID)')
+                        ->label(__('admin.bulk_offer.offer_slug'))
                         ->required()
                         ->unique(ignoreRecord: true)
                         ->validationMessages([
-                            'unique'   => 'معرّف العرض (Offer Slug) مستخدم بالفعل لعرض آخر، يرجى اختيار معرّف فريد.',
-                            'required' => 'يرجى إدخال معرّف العرض (Offer Slug).',
+                            'unique'   => __('admin.bulk_offer.offer_slug_unique'),
+                            'required' => __('admin.bulk_offer.offer_slug_required'),
                         ])
                         ->disabled(fn (?BulkOffer $record) => $record !== null)
                         ->dehydrated()
-                        ->placeholder('e.g., ramadan_special_10_percent')
-                        ->helperText('Unique key across the system. Letters, numbers, and underscores only.'),
+                        ->placeholder(__('admin.bulk_offer.offer_slug_ph'))
+                        ->helperText(__('admin.bulk_offer.offer_slug_helper')),
 
                     Forms\Components\TextInput::make('title')
-                        ->label('Offer Display Title')
+                        ->label(__('admin.bulk_offer.display_title'))
                         ->required()
-                        ->placeholder('e.g., 10% Ramadan Promotional Offer')
-                        ->helperText('Displayed on the Sales Portal and promotional price tags.'),
+                        ->placeholder(__('admin.bulk_offer.display_title_ph'))
+                        ->helperText(__('admin.bulk_offer.display_title_helper')),
 
                     Forms\Components\Select::make('price_basis')
-                        ->label('Base Price (Depends On)')
+                        ->label(__('admin.bulk_offer.base_price'))
                         ->options([
-                            'execution_price'   => 'السعر التنفيذي (Execution / Total Retail Price)',
-                            'official_price'    => 'السعر الرسمي (Official Price)',
-                            'max_selling_price' => 'Retail Price "5%" (Standard Ceiling)',
+                            'execution_price'   => __('admin.offer_basis.execution_price'),
+                            'official_price'    => __('admin.offer_basis.official_price'),
+                            'max_selling_price' => __('admin.offer_basis.max_selling_price'),
                         ])
                         ->default('execution_price')
                         ->required()
-                        ->helperText('Select which price field serves as the baseline for discount/markup.'),
+                        ->helperText(__('admin.bulk_offer.base_price_helper')),
 
                     Forms\Components\Radio::make('offer_type')
-                        ->label('Offer Type')
+                        ->label(__('admin.bulk_offer.offer_type'))
                         ->options([
-                            'fixed'      => 'Fixed Amount (EGP)',
-                            'percentage' => 'Percentage (%)',
+                            'fixed'      => __('admin.offer_type.fixed'),
+                            'percentage' => __('admin.offer_type.percentage'),
                         ])
                         ->default('fixed')
                         ->inline()
@@ -101,8 +101,8 @@ class BulkOfferResource extends Resource
                     Forms\Components\TextInput::make('value')
                         ->label(fn (\Filament\Schemas\Components\Utilities\Get $get) =>
                             $get('offer_type') === 'percentage'
-                                ? 'Discount / Markup Percentage (%)'
-                                : 'Amount (EGP)'
+                                ? __('admin.bulk_offer.value_pct')
+                                : __('admin.bulk_offer.value_fixed')
                         )
                         ->required()
                         ->numeric()
@@ -115,26 +115,26 @@ class BulkOfferResource extends Resource
                         ),
 
                     Forms\Components\Toggle::make('is_active')
-                        ->label('Offer Active')
-                        ->helperText('Inactive offers remain bound but are hidden on the Sales Portal.')
+                        ->label(__('admin.bulk_offer.offer_active'))
+                        ->helperText(__('admin.bulk_offer.offer_active_helper'))
                         ->default(true),
 
                     Forms\Components\Textarea::make('note')
-                        ->label('Terms / Internal Note')
-                        ->placeholder('e.g., Valid until end of month. Minimum 25% down payment required.')
+                        ->label(__('admin.bulk_offer.note'))
+                        ->placeholder(__('admin.bulk_offer.note_ph'))
                         ->rows(2)
                         ->columnSpanFull(),
                 ])->columns(2),
 
-            \Filament\Schemas\Components\Section::make('Target Scope & Exclusions')
-                ->description('Determine which vehicles should receive this offer, and exclude specific brands or models.')
+            \Filament\Schemas\Components\Section::make(__('admin.bulk_offer.sec_scope'))
+                ->description(__('admin.bulk_offer.sec_scope_desc'))
                 ->schema([
                     Forms\Components\Select::make('scope')
-                        ->label('Target Scope')
+                        ->label(__('admin.bulk_offer.target_scope'))
                         ->options([
-                            'all'    => 'All Cars (System-wide)',
-                            'brands' => 'Specific Brands',
-                            'models' => 'Specific Models',
+                            'all'    => __('admin.bulk_offer.scope_all_full'),
+                            'brands' => __('admin.bulk_offer.scope_brands'),
+                            'models' => __('admin.bulk_offer.scope_models'),
                         ])
                         ->default('all')
                         ->required()
@@ -142,7 +142,7 @@ class BulkOfferResource extends Resource
                         ->columnSpanFull(),
 
                     Forms\Components\Select::make('brands')
-                        ->label('Target Brands')
+                        ->label(__('admin.bulk_offer.target_brands'))
                         ->multiple()
                         ->searchable()
                         ->preload()
@@ -153,7 +153,7 @@ class BulkOfferResource extends Resource
                         ->columnSpanFull(),
 
                     Forms\Components\Select::make('models')
-                        ->label('Target Models')
+                        ->label(__('admin.bulk_offer.target_models'))
                         ->multiple()
                         ->searchable()
                         ->preload()
@@ -163,15 +163,15 @@ class BulkOfferResource extends Resource
                         ->getOptionLabelsUsing(fn (array $values): array => static::resolveModelOptionLabels($values))
                         ->dehydrateStateUsing(fn (?array $state): array => static::normalizeModelState($state))
                         ->validationMessages([
-                            'in' => 'أحد الطرازات المختارة غير موجود في قائمة السيارات الحالية.',
+                            'in' => __('admin.bulk_offer.invalid_model'),
                         ])
                         ->visible(fn (\Filament\Schemas\Components\Utilities\Get $get) => $get('scope') === 'models')
                         ->required(fn (\Filament\Schemas\Components\Utilities\Get $get) => $get('scope') === 'models')
                         ->columnSpanFull(),
 
                     Forms\Components\Select::make('exclude_brands')
-                        ->label('Exclude Brands (استثناء ماركات)')
-                        ->helperText('These brands will be strictly omitted from this offer.')
+                        ->label(__('admin.bulk_offer.exclude_brands'))
+                        ->helperText(__('admin.bulk_offer.exclude_brands_help'))
                         ->multiple()
                         ->searchable()
                         ->preload()
@@ -180,8 +180,8 @@ class BulkOfferResource extends Resource
                         ->columnSpan(1),
 
                     Forms\Components\Select::make('exclude_models')
-                        ->label('Exclude Models (استثناء طرازات)')
-                        ->helperText('These models will be strictly omitted from this offer.')
+                        ->label(__('admin.bulk_offer.exclude_models'))
+                        ->helperText(__('admin.bulk_offer.exclude_models_help'))
                         ->multiple()
                         ->searchable()
                         ->preload()
@@ -197,7 +197,7 @@ class BulkOfferResource extends Resource
                         ->getOptionLabelsUsing(fn (array $values): array => static::resolveModelOptionLabels($values))
                         ->dehydrateStateUsing(fn (?array $state): array => static::normalizeModelState($state))
                         ->validationMessages([
-                            'in' => 'أحد الطرازات المستثناة غير موجود في قائمة السيارات الحالية.',
+                            'in' => __('admin.bulk_offer.invalid_ex_model'),
                         ])
                         ->nullable()
                         ->columnSpan(1),
@@ -210,22 +210,22 @@ class BulkOfferResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('title')
-                    ->label('Offer Title')
+                    ->label(__('admin.bulk_offer.col_title'))
                     ->searchable()
                     ->sortable()
                     ->weight('bold')
                     ->description(fn (BulkOffer $record) => $record->offer_id)
                     ->copyable()
-                    ->copyMessage('Offer ID copied to clipboard'),
+                    ->copyMessage(__('admin.bulk_offer.col_copied')),
 
                 Tables\Columns\TextColumn::make('offer_type')
-                    ->label('Type')
+                    ->label(__('admin.bulk_offer.col_type'))
                     ->badge()
-                    ->formatStateUsing(fn ($state) => $state === 'percentage' ? 'Percentage (%)' : 'Fixed Amount (EGP)')
+                    ->formatStateUsing(fn ($state) => $state === 'percentage' ? __('admin.offer_type.percentage') : __('admin.offer_type.fixed'))
                     ->color(fn ($state) => $state === 'percentage' ? 'info' : 'success'),
 
                 Tables\Columns\TextColumn::make('value')
-                    ->label('Value')
+                    ->label(__('admin.bulk_offer.col_value'))
                     ->sortable()
                     ->formatStateUsing(fn (BulkOffer $record) =>
                         $record->offer_type === 'percentage'
@@ -235,14 +235,14 @@ class BulkOfferResource extends Resource
                     ->weight('semibold'),
 
                 Tables\Columns\TextColumn::make('price_basis')
-                    ->label('Basis')
+                    ->label(__('admin.bulk_offer.col_basis'))
                     ->badge()
                     ->formatStateUsing(fn (?string $state) => \App\Models\PriceEntry::offerPriceBasisLabel($state))
                     ->color(fn (?string $state) => \App\Models\PriceEntry::normalizeOfferPriceBasis($state) === \App\Models\PriceEntry::OFFER_BASIS_OFFICIAL ? 'info' : 'gray')
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('formatted_scope')
-                    ->label('Target Scope')
+                    ->label(__('admin.bulk_offer.col_scope'))
                     ->badge()
                     ->color('primary')
                     ->tooltip(function (BulkOffer $record) {
@@ -252,25 +252,25 @@ class BulkOfferResource extends Resource
                         if ($record->scope === 'models' && !empty($record->models)) {
                             return implode(', ', (array) $record->models);
                         }
-                        return 'Applies to all vehicles';
+                        return __('admin.bulk_offer.col_all_tooltip');
                     }),
 
                 Tables\Columns\TextColumn::make('formatted_exclusions')
-                    ->label('Exclusions')
+                    ->label(__('admin.bulk_offer.col_exclusions'))
                     ->badge()
                     ->color(fn ($state) => $state === 'None' ? 'gray' : 'warning')
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('vehicles_count')
-                    ->label('Bound Vehicles')
+                    ->label(__('admin.bulk_offer.col_bound_vehicles'))
                     ->sortable()
                     ->badge()
                     ->icon('heroicon-m-truck')
                     ->color(fn ($state) => $state > 0 ? 'success' : 'danger')
-                    ->formatStateUsing(fn ($state) => "{$state} Cars"),
+                    ->formatStateUsing(fn ($state) => __('admin.bulk_offer.cars_count', ['count' => $state])),
 
                 Tables\Columns\ToggleColumn::make('is_active')
-                    ->label('Active')
+                    ->label(__('admin.common.active'))
                     ->disabled(fn (BulkOffer $record): bool => ! (bool) auth()->user()?->can('update', $record))
                     ->beforeStateUpdated(function (BulkOffer $record): void {
                         abort_unless((bool) auth()->user()?->can('update', $record), 403);
@@ -280,14 +280,14 @@ class BulkOfferResource extends Resource
                         $record->refresh();
                         Notification::make()
                             ->title($state
-                                ? "Offer activated & synced across {$record->vehicles_count} vehicles."
-                                : "Offer deactivated on {$record->vehicles_count} affected vehicles.")
+                                ? __('admin.bulk_offer.notif_activated', ['count' => $record->vehicles_count])
+                                : __('admin.bulk_offer.notif_deactivated', ['count' => $record->vehicles_count]))
                             ->success()
                             ->send();
                     }),
 
                 Tables\Columns\TextColumn::make('updated_at')
-                    ->label('Last Updated')
+                    ->label(__('admin.common.last_updated'))
                     ->dateTime('M d, Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -295,28 +295,29 @@ class BulkOfferResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active')
-                    ->label('Active Status')
-                    ->placeholder('All Offers')
-                    ->trueLabel('Active Offers Only')
-                    ->falseLabel('Inactive Offers Only'),
+                    ->label(__('admin.bulk_offer.filter_active_status'))
+                    ->placeholder(__('admin.bulk_offer.filter_all_offers'))
+                    ->trueLabel(__('admin.bulk_offer.filter_active_only'))
+                    ->falseLabel(__('admin.bulk_offer.filter_inactive_only')),
 
                 Tables\Filters\SelectFilter::make('scope')
+                    ->label(__('admin.bulk_offer.target_scope'))
                     ->options([
-                        'all'    => 'All Cars',
-                        'brands' => 'Specific Brands',
-                        'models' => 'Specific Models',
+                        'all'    => __('admin.bulk_offer.scope_all'),
+                        'brands' => __('admin.bulk_offer.scope_brands'),
+                        'models' => __('admin.bulk_offer.scope_models'),
                     ]),
             ])
             ->actions([
                 // ── 1. View Details / Snapshot ────────────────────────────────
                 Actions\Action::make('snapshot')
-                    ->label('Snapshot')
+                    ->label(__('admin.bulk_offer.action_snapshot'))
                     ->icon('heroicon-m-eye')
                     ->color('info')
-                    ->modalHeading(fn (BulkOffer $record): string => "Bound Vehicles: {$record->title}")
-                    ->modalDescription(fn (BulkOffer $record): string => "Detailed snapshot of vehicles currently bound to this bulk offer ({$record->vehicles_count} vehicles).")
+                    ->modalHeading(fn (BulkOffer $record): string => __('admin.bulk_offer.snapshot_heading', ['title' => $record->title]))
+                    ->modalDescription(fn (BulkOffer $record): string => __('admin.bulk_offer.snapshot_desc', ['count' => $record->vehicles_count]))
                     ->modalSubmitAction(false)
-                    ->modalCancelActionLabel('Close')
+                    ->modalCancelActionLabel(__('admin.common.close'))
                     ->modalWidth('5xl')
                     ->modalContent(fn (BulkOffer $record): View => view('filament.resources.bulk-offers.snapshot-modal', [
                         'bulkOffer' => $record,
@@ -325,54 +326,54 @@ class BulkOfferResource extends Resource
 
                 // ── 2. Edit & Dynamically Sync ────────────────────────────────
                 Actions\EditAction::make()
-                    ->label('Edit')
+                    ->label(__('admin.common.edit'))
                     ->icon('heroicon-m-pencil-square')
-                    ->modalHeading(fn (BulkOffer $record) => "Edit Bulk Offer: {$record->title}")
+                    ->modalHeading(fn (BulkOffer $record) => __('admin.bulk_offer.edit_heading', ['title' => $record->title]))
                     ->modalWidth('4xl')
                     ->after(function (BulkOffer $record) {
                         // BulkOfferObserver::updated() already synced on save; ensure fresh count if unchanged
                         $record->refresh();
                         Notification::make()
-                            ->title("Offer updated and synchronized across {$record->vehicles_count} vehicles.")
+                            ->title(__('admin.bulk_offer.notif_updated', ['count' => $record->vehicles_count]))
                             ->success()
                             ->send();
                     }),
 
                 // ── 3. One-Click Re-Sync ──────────────────────────────────────
                 Actions\Action::make('resync')
-                    ->label('Re-Sync')
+                    ->label(__('admin.bulk_offer.action_resync'))
                     ->icon('heroicon-m-arrow-path')
                     ->color('success')
-                    ->tooltip('Re-scans vehicles and applies this offer to any newly matching cars')
+                    ->tooltip(__('admin.bulk_offer.resync_tooltip'))
                     ->visible(fn (BulkOffer $record): bool => (bool) auth()->user()?->can('update', $record))
                     ->requiresConfirmation()
-                    ->modalHeading('Synchronize Offer Across Catalog')
-                    ->modalDescription('This will re-evaluate target scope and exclusion rules, updating all matching vehicles.')
+                    ->modalHeading(__('admin.bulk_offer.resync_heading'))
+                    ->modalDescription(__('admin.bulk_offer.resync_desc'))
                     ->action(function (BulkOffer $record) {
                         abort_unless((bool) auth()->user()?->can('update', $record), 403);
                         $count = BulkOfferManager::sync($record);
                         Notification::make()
-                            ->title("Successfully synchronized offer across {$count} vehicles.")
+                            ->title(__('admin.bulk_offer.notif_resynced', ['count' => $count]))
                             ->success()
                             ->send();
                     }),
 
                 // ── 4. Delete & Safe Revert ───────────────────────────────────
                 Actions\Action::make('revert_and_delete')
-                    ->label('Revert & Delete')
+                    ->label(__('admin.bulk_offer.action_revert_delete'))
                     ->icon('heroicon-m-trash')
                     ->color('danger')
                     ->visible(fn (BulkOffer $record): bool => (bool) auth()->user()?->can('delete', $record))
                     ->requiresConfirmation()
-                    ->modalHeading(fn (BulkOffer $record) => "Delete & Revert: {$record->title}")
-                    ->modalDescription(fn (BulkOffer $record) => "Are you sure? This will permanently remove this offer from all {$record->vehicles_count} bound vehicles, stripping the discount/markup and cleaning up the audit trail.")
+                    ->modalHeading(fn (BulkOffer $record) => __('admin.bulk_offer.revert_heading', ['title' => $record->title]))
+                    ->modalDescription(fn (BulkOffer $record) => __('admin.bulk_offer.revert_desc', ['count' => $record->vehicles_count]))
                     ->action(function (BulkOffer $record) {
                         abort_unless((bool) auth()->user()?->can('delete', $record), 403);
                         $revertedCount = BulkOfferManager::revert($record);
                         $record->delete();
 
                         Notification::make()
-                            ->title("Bulk offer deleted and safely reverted from {$revertedCount} vehicles.")
+                            ->title(__('admin.bulk_offer.notif_reverted', ['count' => $revertedCount]))
                             ->success()
                             ->send();
                     }),
@@ -380,7 +381,7 @@ class BulkOfferResource extends Resource
             ->bulkActions([
                 Actions\BulkActionGroup::make([
                     Actions\BulkAction::make('revert_selected')
-                        ->label('Revert & Delete Selected')
+                        ->label(__('admin.bulk_offer.revert_selected'))
                         ->icon('heroicon-o-trash')
                         ->color('danger')
                         ->visible(fn (): bool => (bool) auth()->user()?->can('deleteAny', BulkOffer::class))
@@ -395,7 +396,7 @@ class BulkOfferResource extends Resource
                             }
 
                             Notification::make()
-                                ->title("Selected offers deleted and reverted from {$totalReverted} vehicles.")
+                                ->title(__('admin.bulk_offer.notif_bulk_reverted', ['count' => $totalReverted]))
                                 ->success()
                                 ->send();
                         }),

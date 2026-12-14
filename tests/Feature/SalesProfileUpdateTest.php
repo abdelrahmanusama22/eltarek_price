@@ -79,7 +79,7 @@ class SalesProfileUpdateTest extends TestCase
         $this->actingAs($this->salesUser, 'sales')
             ->get(route('sales.profile'))
             ->assertOk()
-            ->assertSee('الملف الشخصي')
+            ->assertSee(__('sales.profile.title'))
             ->assertSee('Ahmed Hassan')
             ->assertSee('ahmed@eltarek.test')
             ->assertSee('فرع مدينة نصر');
@@ -97,7 +97,7 @@ class SalesProfileUpdateTest extends TestCase
             ->set('branch_id', $this->maadi->id)
             ->call('save')
             ->assertHasNoErrors()
-            ->assertSee('تم حفظ وتحديث بيانات ملفك الشخصي بنجاح.');
+            ->assertSee(__('sales.profile.msg_saved'));
 
         // 1. Persisted & normalized cleanly on SalesUser without altering is_approved
         $fresh = $this->salesUser->fresh();
@@ -169,7 +169,7 @@ class SalesProfileUpdateTest extends TestCase
             ->set('branch_id', $this->nasrCity->id)
             ->call('save')
             ->assertHasNoErrors()
-            ->assertSee('لم يتم إجراء أي تغييرات');
+            ->assertSee(__('sales.profile.msg_no_changes'));
 
         $this->assertSame(0, Activity::where('log_name', SalesProfileUpdateRecorder::LOG_NAME)->count());
         $this->assertSame(0, $this->superAdmin->notifications()->count());
@@ -190,7 +190,7 @@ class SalesProfileUpdateTest extends TestCase
             ->assertSet('current_password', '')
             ->assertSet('new_password', '')
             ->assertSet('new_password_confirmation', '')
-            ->assertSee('تم تحديث كلمة المرور بنجاح.');
+            ->assertSee(__('sales.profile.msg_password_updated'));
 
         // 1. New hashed password saved & authenticates cleanly
         $fresh = $this->salesUser->fresh();

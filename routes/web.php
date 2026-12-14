@@ -7,7 +7,14 @@ Route::redirect('/', '/sales');
 
 // The redirect logic for guests is now handled in bootstrap/app.php
 
+// Admin Panel Locale Switcher (CSRF-protected, isolated to admin_locale session key)
+Route::post('/admin/locale', [\App\Http\Controllers\Admin\LocaleController::class, 'switch'])
+    ->name('admin.locale.switch');
+
 Route::prefix('sales')->name('sales.')->group(function () {
+    // Locale Switcher (accessible for both guest auth pages and authenticated portal)
+    Route::post('/locale', [\App\Http\Controllers\Sales\LocaleController::class, 'switch'])->name('locale.switch');
+
     // Auth Routes
     Route::get('/login', [\App\Http\Controllers\Sales\AuthController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [\App\Http\Controllers\Sales\AuthController::class, 'login'])

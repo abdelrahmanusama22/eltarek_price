@@ -268,7 +268,7 @@ class SalesWebPushNotificationTest extends TestCase
             ->assertOk()
             ->assertSee('manifest.webmanifest')
             ->assertSee('js/sales-push.js')
-            ->assertSee('تفعيل إشعارات الأسعار')
+            ->assertSee(__('sales.push.label_idle'))
             ->assertSee('data-push-trigger', false);
     }
 }

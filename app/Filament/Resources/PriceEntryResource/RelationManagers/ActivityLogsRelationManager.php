@@ -16,7 +16,7 @@ class ActivityLogsRelationManager extends RelationManager
 
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
-        return 'Audit Log';
+        return __('admin.price_entry.audit_log_title');
     }
 
     public static function getIcon(Model $ownerRecord, string $pageClass): string|\BackedEnum|null
@@ -30,13 +30,19 @@ class ActivityLogsRelationManager extends RelationManager
             ->recordTitleAttribute('description')
             ->columns([
                 Tables\Columns\TextColumn::make('causer.name')
-                    ->label('Changed By')
-                    ->default('System')
+                    ->label(__('admin.activity_log.changed_by'))
+                    ->default(__('admin.common.system'))
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('event')
-                    ->label('Event')
+                    ->label(__('admin.activity_log.event'))
                     ->badge()
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'created' => __('admin.activity_log.event_created'),
+                        'updated' => __('admin.activity_log.event_updated'),
+                        'deleted' => __('admin.activity_log.event_deleted'),
+                        default   => (string) $state,
+                    })
                     ->color(fn ($state) => match($state) {
                         'created' => 'success',
                         'updated' => 'warning',
@@ -48,7 +54,7 @@ class ActivityLogsRelationManager extends RelationManager
                 // Two separate columns with the same make() key caused both
                 // to read from the same state value, producing empty dashes.
                 Tables\Columns\TextColumn::make('id')
-                    ->label('Changes')
+                    ->label(__('admin.activity_log.changes'))
                     ->html()
                     ->wrap()
                     ->formatStateUsing(function ($record) {
@@ -69,7 +75,7 @@ class ActivityLogsRelationManager extends RelationManager
                         };
 
                         if ($event === 'created') {
-                            if (empty($attrs)) return '<span class="text-gray-400 text-xs italic">No changes captured</span>';
+                            if (empty($attrs)) return '<span class="text-gray-400 text-xs italic">' . e(__('admin.activity_log.no_changes_captured')) . '</span>';
                             $rows = collect($attrs)
                                 ->map(fn ($v, $k) => '<tr><td class="pr-2 font-mono text-xs text-blue-600 align-top whitespace-nowrap">' . e($k) . '</td><td class="text-xs text-green-700">' . $formatVal($v) . '</td></tr>')
                                 ->implode('');
@@ -78,7 +84,7 @@ class ActivityLogsRelationManager extends RelationManager
 
                         if ($event === 'updated') {
                             $keys = collect(array_keys(array_merge($old, $attrs)))->unique()->sort();
-                            if ($keys->isEmpty()) return '<span class="text-gray-400 text-xs italic">No changes captured</span>';
+                            if ($keys->isEmpty()) return '<span class="text-gray-400 text-xs italic">' . e(__('admin.activity_log.no_changes_captured')) . '</span>';
                             $rows = $keys->map(function ($k) use ($old, $attrs, $formatVal) {
                                 $o = array_key_exists($k, $old)   ? $formatVal($old[$k])   : '<em class="text-gray-400">—</em>';
                                 $n = array_key_exists($k, $attrs) ? $formatVal($attrs[$k]) : '<em class="text-gray-400">—</em>';
@@ -88,7 +94,7 @@ class ActivityLogsRelationManager extends RelationManager
                         }
 
                         if ($event === 'deleted') {
-                            if (empty($old)) return '<span class="text-gray-400 text-xs italic">No changes captured</span>';
+                            if (empty($old)) return '<span class="text-gray-400 text-xs italic">' . e(__('admin.activity_log.no_changes_captured')) . '</span>';
                             $rows = collect($old)
                                 ->map(fn ($v, $k) => '<tr><td class="pr-2 font-mono text-xs text-blue-600 align-top whitespace-nowrap">' . e($k) . '</td><td class="text-xs text-red-500">' . $formatVal($v) . '</td></tr>')
                                 ->implode('');
@@ -99,7 +105,7 @@ class ActivityLogsRelationManager extends RelationManager
                     }),
 
                 Tables\Columns\TextColumn::make('created_at')
-                    ->label('Timestamp')
+                    ->label(__('admin.activity_log.timestamp'))
                     ->dateTime()
                     ->sortable(),
             ])

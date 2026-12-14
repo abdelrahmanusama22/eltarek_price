@@ -40,6 +40,35 @@
         const storeUrl = config.storeUrl;
         const destroyUrl = config.destroyUrl;
         const swUrl = config.swUrl || '/sw.js';
+        const i18n = Object.assign({
+            label_idle: 'Enable Price Alerts',
+            label_subscribed: 'Alerts Active',
+            label_blocked: 'Alerts Blocked',
+            label_busy: 'Enabling...',
+            title_idle: 'Enable price & offer update notifications',
+            title_subscribed: 'Price & offer notifications are active',
+            vapid_missing_title: 'Notification setup incomplete',
+            vapid_missing_body: 'VAPID keys are not configured on the server yet.',
+            blocked_title: 'Notifications blocked in browser',
+            blocked_body: 'Please allow notifications in your browser site settings and try again.',
+            subscribed_title: 'Notifications enabled',
+            subscribed_body: 'You will receive instant alerts whenever vehicle prices, offers, or availability change.',
+            error_title: 'Could not enable notifications',
+            error_body: 'An error occurred while enabling browser push notifications.',
+            unsubscribed_title: 'Notifications paused',
+            unsubscribed_body: 'You will no longer receive price update alerts on this device.',
+            unsub_error_title: 'Could not disable notifications',
+            unsub_error_body: 'Please try again.',
+            ios_title: 'Enable notifications on iPhone / iPad',
+            ios_body: 'Tap Share then Add to Home Screen, then open the app to enable alerts.',
+            insecure_title: 'Secure HTTPS connection required',
+            insecure_body: 'Background push notifications require HTTPS.',
+            unsupported_title: 'Browser not supported',
+            unsupported_body: 'This browser does not support Web Push Notifications.',
+            active_toast_title: 'Price & offer alerts are enabled',
+            active_toast_body: 'You are subscribed and receiving instant updates on this device.',
+            disable_device_btn: 'Disable notifications on this device',
+        }, (config && config.i18n) ? config.i18n : {});
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
         const triggers = Array.from(document.querySelectorAll('[data-push-trigger]'));
@@ -123,13 +152,13 @@
 
                 if (state === 'subscribed') {
                     btn.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200', 'hover:bg-emerald-100');
-                    btn.setAttribute('title', 'إشعارات الأسعار والعروض مفعّلة');
+                    btn.setAttribute('title', i18n.title_subscribed);
                 } else if (state === 'blocked' || state === 'ios_install') {
                     btn.classList.add('bg-amber-50', 'text-amber-800', 'border-amber-200', 'hover:bg-amber-100');
-                    btn.setAttribute('title', 'تفعيل إشعارات تحديثات الأسعار والعروض');
+                    btn.setAttribute('title', i18n.title_idle);
                 } else {
                     btn.classList.add('bg-gray-50', 'text-gray-700', 'border-gray-200', 'hover:bg-red-50', 'hover:text-primary');
-                    btn.setAttribute('title', 'تفعيل إشعارات تحديثات الأسعار والعروض');
+                    btn.setAttribute('title', i18n.title_idle);
                 }
             });
 
@@ -148,13 +177,13 @@
 
             statusLabels.forEach((label) => {
                 if (state === 'subscribed') {
-                    label.textContent = 'الإشعارات مفعّلة';
+                    label.textContent = i18n.label_subscribed;
                 } else if (state === 'blocked') {
-                    label.textContent = 'الإشعارات محظورة';
+                    label.textContent = i18n.label_blocked;
                 } else if (state === 'busy') {
-                    label.textContent = 'جاري التفعيل...';
+                    label.textContent = i18n.label_busy;
                 } else {
-                    label.textContent = 'تفعيل إشعارات الأسعار';
+                    label.textContent = i18n.label_idle;
                 }
             });
         }
@@ -253,11 +282,7 @@
 
         async function subscribeUser() {
             if (!vapidPublicKey) {
-                showToast(
-                    'إعدادات الإشعارات غير مكتملة',
-                    'مفاتيح VAPID غير مفعّلة على الخادم حالياً. يرجى التواصل مع مسؤول النظام.',
-                    'error'
-                );
+                showToast(i18n.vapid_missing_title, i18n.vapid_missing_body, 'error');
                 return;
             }
 
@@ -267,11 +292,7 @@
                 const permission = await Notification.requestPermission();
                 if (permission === 'denied') {
                     renderState('blocked');
-                    showToast(
-                        'الإشعارات محظورة في المتصفح',
-                        'يرجى السماح بالإشعارات من إعدادات الموقع (أيقونة القفل بجانب الرابط) ثم إعادة المحاولة.',
-                        'warning'
-                    );
+                    showToast(i18n.blocked_title, i18n.blocked_body, 'warning');
                     return;
                 }
 
@@ -295,19 +316,11 @@
                 activeSubscription = subscription;
                 renderState('subscribed');
 
-                showToast(
-                    'تم تفعيل الإشعارات بنجاح',
-                    'ستصلك تنبيهات فورية عند تحديث أسعار السيارات أو العروض الديناميكية أو حالة التوفر حتى في الخلفية.',
-                    'success'
-                );
+                showToast(i18n.subscribed_title, i18n.subscribed_body, 'success');
             } catch (err) {
                 console.error('Web Push subscription error:', err);
                 renderState('idle');
-                showToast(
-                    'تعذر تفعيل الإشعارات',
-                    'حدث خطأ أثناء تفعيل إشعارات المتصفح. تأكد من الاتصال بالإنترنت ومن فتح البوابة عبر HTTPS ثم أعد المحاولة.',
-                    'error'
-                );
+                showToast(i18n.error_title, i18n.error_body, 'error');
             }
         }
 
@@ -326,15 +339,11 @@
                 sessionStorage.removeItem('eltarek_push_synced');
                 activeSubscription = null;
                 renderState('idle');
-                showToast(
-                    'تم إيقاف الإشعارات',
-                    'لن تصلك إشعارات تحديثات الأسعار على هذا الجهاز حتى تقوم بتفعيلها مرة أخرى.',
-                    'info'
-                );
+                showToast(i18n.unsubscribed_title, i18n.unsubscribed_body, 'info');
             } catch (err) {
                 console.error('Web Push unsubscribe error:', err);
                 renderState('subscribed');
-                showToast('تعذر إيقاف الإشعارات', 'يرجى المحاولة مرة أخرى.', 'error');
+                showToast(i18n.unsub_error_title, i18n.unsub_error_body, 'error');
             }
         }
 
@@ -342,48 +351,32 @@
             if (currentState === 'busy') return;
 
             if (currentState === 'ios_install') {
-                showToast(
-                    'تفعيل الإشعارات على iPhone / iPad',
-                    'اضغط على زر المشاركة (Share ⬆️) أسفل المتصفح، ثم اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen). بعد ذلك افتح البوابة من أيقونة الشاشة الرئيسية وفعّل الإشعارات.',
-                    'warning'
-                );
+                showToast(i18n.ios_title, i18n.ios_body, 'warning');
                 return;
             }
 
             if (currentState === 'insecure') {
-                showToast(
-                    'يتطلب رابط آمن (HTTPS)',
-                    'لا يمكن تفعيل إشعارات الخلفية إلا عند فتح بوابة المبيعات عبر رابط HTTPS آمن.',
-                    'warning'
-                );
+                showToast(i18n.insecure_title, i18n.insecure_body, 'warning');
                 return;
             }
 
             if (currentState === 'unsupported') {
-                showToast(
-                    'المتصفح لا يدعم الإشعارات',
-                    'هذا المتصفح لا يدعم Web Push Notifications. يرجى استخدام Chrome أو Edge أو Safari (iOS 16.4+).',
-                    'warning'
-                );
+                showToast(i18n.unsupported_title, i18n.unsupported_body, 'warning');
                 return;
             }
 
             if (currentState === 'blocked') {
-                showToast(
-                    'الإشعارات محظورة في إعدادات المتصفح',
-                    'لقد قمت بحظر الإشعارات سابقاً. لتفعيلها، اضغط على أيقونة إعدادات الموقع بجانب شريط العنوان واسمح بـ Notifications ثم أعد تحميل الصفحة.',
-                    'warning'
-                );
+                showToast(i18n.blocked_title, i18n.blocked_body, 'warning');
                 return;
             }
 
             if (currentState === 'subscribed') {
                 showToast(
-                    'إشعارات تحديثات الأسعار والعروض مفعّلة',
-                    'أنت مشترك حالياً وتصلك التحديثات الفورية للأسعار والعروض على هذا الجهاز.',
+                    i18n.active_toast_title,
+                    i18n.active_toast_body,
                     'success',
                     {
-                        label: 'إيقاف الإشعارات على هذا الجهاز',
+                        label: i18n.disable_device_btn,
                         onClick: () => unsubscribeUser(),
                     }
                 );

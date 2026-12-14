@@ -94,25 +94,25 @@ class PriceHistoryTable extends Component implements HasActions, HasSchemas, Has
 
             ->columns([
                 TextColumn::make('created_at')
-                    ->label('Date & Time')
+                    ->label(__('admin.price_history.date_time'))
                     ->dateTime('Y-m-d h:i:s A')
                     ->sortable(),
 
                 TextColumn::make('causer.name')
-                    ->label('User')
-                    ->default('System')
+                    ->label(__('admin.price_history.user'))
+                    ->default(__('admin.common.system'))
                     ->description(fn (Activity $record): ?string => $record->causer?->email),
 
                 TextColumn::make('field')
-                    ->label('Field / Modification')
+                    ->label(__('admin.price_history.field_mod'))
                     ->state(fn (Activity $record): string => $this->cells($record, fn ($c) => e($c['label'])))
                     ->html(),
 
                 TextColumn::make('recorded_price')
-                    ->label('Recorded Price')
+                    ->label(__('admin.price_history.recorded_price'))
                     ->state(fn (Activity $record): string => $this->cells(
                         $record,
-                        fn ($c) => '<strong>' . PriceHistory::money($c['price']) . ' EGP</strong>'
+                        fn ($c) => '<strong dir="ltr">' . PriceHistory::money($c['price']) . ' EGP</strong>'
                     ))
                     ->html()
                     ->alignEnd(),
@@ -125,8 +125,8 @@ class PriceHistoryTable extends Component implements HasActions, HasSchemas, Has
             ->filters([
                 Filter::make('date_range')
                     ->schema([
-                        DatePicker::make('from')->label('From Date'),
-                        DatePicker::make('until')->label('To Date'),
+                        DatePicker::make('from')->label(__('admin.price_history.from_date')),
+                        DatePicker::make('until')->label(__('admin.price_history.to_date')),
                     ])
                     ->columns(2)
                     ->query(function (Builder $query, array $data): Builder {
@@ -137,10 +137,10 @@ class PriceHistoryTable extends Component implements HasActions, HasSchemas, Has
                     ->indicateUsing(function (array $data): array {
                         $indicators = [];
                         if ($data['from'] ?? null) {
-                            $indicators[] = 'From ' . \Carbon\Carbon::parse($data['from'])->toFormattedDateString();
+                            $indicators[] = __('admin.price_history.from_indicator', ['date' => \Carbon\Carbon::parse($data['from'])->toFormattedDateString()]);
                         }
                         if ($data['until'] ?? null) {
-                            $indicators[] = 'Until ' . \Carbon\Carbon::parse($data['until'])->toFormattedDateString();
+                            $indicators[] = __('admin.price_history.until_indicator', ['date' => \Carbon\Carbon::parse($data['until'])->toFormattedDateString()]);
                         }
 
                         return $indicators;
@@ -148,7 +148,7 @@ class PriceHistoryTable extends Component implements HasActions, HasSchemas, Has
             ], layout: FiltersLayout::AboveContent)
             ->headerActions([
                 Action::make('export_excel')
-                    ->label('Export to Excel')
+                    ->label(__('admin.common.export_excel'))
                     ->icon('heroicon-o-arrow-down-tray')
                     ->color('success')
                     ->action(function () {
@@ -161,8 +161,8 @@ class PriceHistoryTable extends Component implements HasActions, HasSchemas, Has
                         );
                     }),
             ])
-            ->emptyStateHeading('No price changes found')
-            ->emptyStateDescription('Try widening the date range.')
+            ->emptyStateHeading(__('admin.price_history.empty_heading'))
+            ->emptyStateDescription(__('admin.price_history.empty_desc'))
             ->emptyStateIcon('heroicon-o-clock');
     }
 

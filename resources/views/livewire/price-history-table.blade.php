@@ -3,21 +3,21 @@
 
     <x-filament::section compact>
         <x-slot name="heading">
-            {{ trim(($record->car?->brand?->name ?? '') . ' ' . ($record->car?->model_name ?? '')) ?: 'Vehicle' }}
+            {{ trim(($record->car?->brand?->name ?? '') . ' ' . ($record->car?->model_name ?? '')) ?: __('admin.common.vehicle') }}
         </x-slot>
         <x-slot name="description">{{ $record->model_sales_code }}</x-slot>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.75rem">
             @foreach ([
-                'Official'      => $record->official_price,
-                'Execution'     => $record->execution_price,
-                'Max Selling'   => $record->max_selling_price,
-                '3M Protection' => $record->protection_3m_price,
-                'Total'         => $record->total_price,
+                __('admin.price_history.official')      => $record->official_price,
+                __('admin.price_history.execution')     => $record->execution_price,
+                __('admin.price_history.max_selling')   => $record->max_selling_price,
+                __('admin.price_history.protection_3m') => $record->protection_3m_price,
+                __('admin.price_history.total')         => $record->total_price,
             ] as $label => $value)
                 <div>
                     <div style="font-size:.6875rem;text-transform:uppercase;letter-spacing:.04em;opacity:.6">{{ $label }}</div>
-                    <div style="font-weight:600;font-variant-numeric:tabular-nums">{{ $money($value) }}</div>
+                    <div style="font-weight:600;font-variant-numeric:tabular-nums" dir="ltr">{{ $money($value) }}</div>
                 </div>
             @endforeach
         </div>

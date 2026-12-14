@@ -22,6 +22,26 @@ class OfferTemplateResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
+    public static function getNavigationGroup(): string|\UnitEnum|null
+    {
+        return __('admin.nav_groups.pricing');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('admin.nav.offer_templates');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin.nav.offer_template');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin.nav.offer_templates');
+    }
+
     public static function canViewAny(): bool
     {
         return auth()->user()?->can('ViewAny:OfferTemplate') ?? false;

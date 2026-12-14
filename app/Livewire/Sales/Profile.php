@@ -74,14 +74,14 @@ class Profile extends Component
                 'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             ],
             [
-                'name.required'     => 'يرجى إدخال الاسم الكامل.',
-                'email.required'    => 'يرجى إدخال البريد الإلكتروني.',
-                'email.email'       => 'يرجى إدخال بريد إلكتروني صحيح.',
-                'email.unique'      => 'هذا البريد الإلكتروني مسجّل بالفعل لمندوب مبيعات آخر.',
-                'username.required' => 'يرجى إدخال اسم المستخدم.',
-                'username.unique'   => 'اسم المستخدم هذا مستخدم بالفعل، يرجى اختيار اسم آخر.',
-                'phone.max'         => 'رقم الهاتف يجب ألا يتجاوز 20 حرفاً.',
-                'branch_id.exists'  => 'الفرع المختار غير صالح.',
+                'name.required'     => __('sales.profile.val_name_required'),
+                'email.required'    => __('sales.profile.val_email_required'),
+                'email.email'       => __('sales.profile.val_email_invalid'),
+                'email.unique'      => __('sales.profile.val_email_unique'),
+                'username.required' => __('sales.profile.val_username_required'),
+                'username.unique'   => __('sales.profile.val_username_unique'),
+                'phone.max'         => __('sales.profile.val_phone_max'),
+                'branch_id.exists'  => __('sales.profile.val_branch_exists'),
             ]
         );
 
@@ -106,7 +106,7 @@ class Profile extends Component
 
         if (empty($changes)) {
             $this->statusType = 'info';
-            $this->statusMessage = 'لم يتم إجراء أي تغييرات على بيانات الملف الشخصي.';
+            $this->statusMessage = __('sales.profile.msg_no_changes');
             $this->lastUpdatedSummary = [];
             return;
         }
@@ -127,7 +127,7 @@ class Profile extends Component
         ));
 
         $this->statusType = 'success';
-        $this->statusMessage = 'تم حفظ وتحديث بيانات ملفك الشخصي بنجاح.';
+        $this->statusMessage = __('sales.profile.msg_saved');
     }
 
     public function updatePassword(): void
@@ -148,20 +148,20 @@ class Profile extends Component
                 ],
             ],
             [
-                'current_password.required' => 'يرجى إدخال كلمة المرور الحالية.',
-                'new_password.required'     => 'يرجى إدخال كلمة المرور الجديدة.',
-                'new_password.confirmed'    => 'تأكيد كلمة المرور الجديدة غير متطابق.',
-                'new_password.min'          => 'كلمة المرور الجديدة يجب أن تتكون من 8 أحرف على الأقل.',
+                'current_password.required' => __('sales.profile.val_cur_pw_required'),
+                'new_password.required'     => __('sales.profile.val_new_pw_required'),
+                'new_password.confirmed'    => __('sales.profile.val_new_pw_confirmed'),
+                'new_password.min'          => __('sales.profile.val_new_pw_min'),
             ]
         );
 
         if (! Hash::check($this->current_password, (string) $salesUser->password)) {
-            $this->addError('current_password', 'كلمة المرور الحالية غير صحيحة.');
+            $this->addError('current_password', __('sales.profile.val_cur_pw_incorrect'));
             return;
         }
 
         if (Hash::check($this->new_password, (string) $salesUser->password)) {
-            $this->addError('new_password', 'كلمة المرور الجديدة يجب أن تكون مختلفة عن كلمة المرور الحالية.');
+            $this->addError('new_password', __('sales.profile.val_new_pw_same'));
             return;
         }
 
@@ -173,7 +173,7 @@ class Profile extends Component
 
         SalesProfileUpdateRecorder::recordPasswordChanged($salesUser->fresh());
 
-        $this->passwordStatusMessage = 'تم تحديث كلمة المرور بنجاح.';
+        $this->passwordStatusMessage = __('sales.profile.msg_password_updated');
     }
 
     #[Layout('layouts.sales')]

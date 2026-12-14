@@ -21,9 +21,27 @@ class ActivityLogResource extends Resource
     protected static ?string $model = Activity::class;
 
     protected static \BackedEnum|string|null $navigationIcon = 'heroicon-o-clipboard-document-list';
-    protected static ?string $navigationLabel = 'Activity Logs';
     protected static ?string $slug = 'activity-logs';
-    protected static \UnitEnum|string|null $navigationGroup = 'System Management';
+
+    public static function getNavigationGroup(): string|\UnitEnum|null
+    {
+        return __('admin.nav_groups.system_management');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('admin.nav.activity_logs');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin.nav.activity_log');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin.nav.activity_logs');
+    }
 
     public static function canViewAny(): bool
     {
@@ -50,23 +68,29 @@ class ActivityLogResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('causer.name')
-                    ->label('Changed By')
-                    ->default('System')
+                    ->label(__('admin.activity_log.changed_by'))
+                    ->default(__('admin.common.system'))
                     ->searchable()
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('subject_type')
-                    ->label('Model')
+                    ->label(__('admin.activity_log.model'))
                     ->formatStateUsing(fn ($state) => class_basename($state))
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('subject_id')
-                    ->label('Record ID')
+                    ->label(__('admin.activity_log.record_id'))
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('event')
-                    ->label('Event')
+                    ->label(__('admin.activity_log.event'))
                     ->badge()
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'created' => __('admin.activity_log.event_created'),
+                        'updated' => __('admin.activity_log.event_updated'),
+                        'deleted' => __('admin.activity_log.event_deleted'),
+                        default   => (string) $state,
+                    })
                     ->color(fn ($state) => match($state) {
                         'created' => 'success',
                         'updated' => 'warning',
@@ -75,14 +99,14 @@ class ActivityLogResource extends Resource
                     }),
 
                 Tables\Columns\TextColumn::make('description')
-                    ->label('Description')
+                    ->label(__('admin.activity_log.description'))
                     ->searchable()
                     ->wrap()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 // Inline diff summary — shows changed fields without requiring a View click.
                 Tables\Columns\TextColumn::make('id')
-                    ->label('Changes Summary')
+                    ->label(__('admin.activity_log.changes_summary'))
                     ->wrap()
                     ->html()
                     ->formatStateUsing(function ($record) {
@@ -113,16 +137,16 @@ class ActivityLogResource extends Resource
 
                         if ($event === 'created') {
                             $count = count($attrs);
-                            if ($count === 0) return '<span class="text-gray-400 text-xs italic">New record (no attributes captured)</span>';
+                            if ($count === 0) return '<span class="text-gray-400 text-xs italic">' . e(__('admin.activity_log.new_record_no_attrs')) . '</span>';
                             $preview = collect($attrs)->take(3)->map(fn ($v, $k) => '<span class="font-mono text-xs text-blue-600">' . e($k) . '</span> = ' . e($renderVal($v)))->implode(', ');
-                            $more = $count > 3 ? ' <span class="text-gray-400 text-xs">+' . ($count - 3) . ' more</span>' : '';
-                            return '<span class="text-green-700 font-semibold text-xs mr-1">✦ Created:</span>' . $preview . $more;
+                            $more = $count > 3 ? ' <span class="text-gray-400 text-xs">' . e(__('admin.activity_log.more_count', ['count' => $count - 3])) . '</span>' : '';
+                            return '<span class="text-green-700 font-semibold text-xs mr-1">✦ ' . e(__('admin.activity_log.event_created')) . ':</span>' . $preview . $more;
                         }
 
                         if ($event === 'deleted') {
                             $count = count($old);
-                            if ($count === 0) return '<span class="text-red-600 font-semibold text-xs">✦ Deleted</span>';
-                            return '<span class="text-red-600 font-semibold text-xs">✦ Deleted</span> <span class="text-gray-400 text-xs">(' . $count . ' attributes removed)</span>';
+                            if ($count === 0) return '<span class="text-red-600 font-semibold text-xs">✦ ' . e(__('admin.activity_log.event_deleted')) . '</span>';
+                            return '<span class="text-red-600 font-semibold text-xs">✦ ' . e(__('admin.activity_log.event_deleted')) . '</span> <span class="text-gray-400 text-xs">' . e(__('admin.activity_log.attrs_removed', ['count' => $count])) . '</span>';
                         }
 
                         if ($event === 'updated') {
@@ -138,7 +162,7 @@ class ActivityLogResource extends Resource
                             }
 
                             if ($diffs->isEmpty()) {
-                                return '<span class="text-gray-400 text-xs italic">Updated (no changes captured)</span>';
+                                return '<span class="text-gray-400 text-xs italic">' . e(__('admin.activity_log.updated_no_changes')) . '</span>';
                             }
 
                             $total   = $diffs->count();
@@ -150,7 +174,7 @@ class ActivityLogResource extends Resource
                                      . '<span class="text-green-700 font-semibold">' . $n . '</span>';
                             })->implode('<span class="text-gray-300 mx-1">|</span>');
 
-                            $more = $total > 2 ? ' <span class="text-gray-400 text-xs">+' . ($total - 2) . ' more</span>' : '';
+                            $more = $total > 2 ? ' <span class="text-gray-400 text-xs">' . e(__('admin.activity_log.more_count', ['count' => $total - 2])) . '</span>' : '';
 
                             return $preview . $more;
                         }
@@ -159,24 +183,25 @@ class ActivityLogResource extends Resource
                     }),
 
                 Tables\Columns\TextColumn::make('created_at')
-                    ->label('Date')
+                    ->label(__('admin.activity_log.date'))
                     ->dateTime()
                     ->sortable(),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
                 Tables\Filters\SelectFilter::make('event')
+                    ->label(__('admin.activity_log.event'))
                     ->options([
-                        'created' => 'Created',
-                        'updated' => 'Updated',
-                        'deleted' => 'Deleted',
+                        'created' => __('admin.activity_log.event_created'),
+                        'updated' => __('admin.activity_log.event_updated'),
+                        'deleted' => __('admin.activity_log.event_deleted'),
                     ]),
                 Tables\Filters\SelectFilter::make('subject_type')
-                    ->label('Model Type')
+                    ->label(__('admin.activity_log.model_type'))
                     ->options([
-                        Brand::class      => 'Brand',
-                        Car::class        => 'Car',
-                        PriceEntry::class => 'Price Entry',
+                        Brand::class      => __('admin.nav.brand'),
+                        Car::class        => __('admin.nav.car'),
+                        PriceEntry::class => __('admin.nav.price_entry'),
                     ]),
             ])
             ->actions([
@@ -189,23 +214,29 @@ class ActivityLogResource extends Resource
     {
         return $schema
             ->schema([
-                Section::make('Activity Details')
+                Section::make(__('admin.activity_log.sec_details'))
                     ->schema([
-                        TextEntry::make('causer.name')->label('Changed By')->default('System'),
-                        TextEntry::make('subject_type')->label('Model')->formatStateUsing(fn ($state) => class_basename($state ?? '')),
-                        TextEntry::make('subject_id')->label('Record ID'),
-                        TextEntry::make('event')->label('Event')
+                        TextEntry::make('causer.name')->label(__('admin.activity_log.changed_by'))->default(__('admin.common.system')),
+                        TextEntry::make('subject_type')->label(__('admin.activity_log.model'))->formatStateUsing(fn ($state) => class_basename($state ?? '')),
+                        TextEntry::make('subject_id')->label(__('admin.activity_log.record_id')),
+                        TextEntry::make('event')->label(__('admin.activity_log.event'))
                             ->badge()
+                            ->formatStateUsing(fn (?string $state): string => match ($state) {
+                                'created' => __('admin.activity_log.event_created'),
+                                'updated' => __('admin.activity_log.event_updated'),
+                                'deleted' => __('admin.activity_log.event_deleted'),
+                                default   => (string) $state,
+                            })
                             ->color(fn ($state) => match($state) {
                                 'created' => 'success',
                                 'updated' => 'warning',
                                 'deleted' => 'danger',
                                 default   => 'gray',
                             }),
-                        TextEntry::make('created_at')->dateTime()->label('Timestamp'),
+                        TextEntry::make('created_at')->dateTime()->label(__('admin.activity_log.timestamp')),
                     ])->columns(2),
 
-                Section::make('Changes')
+                Section::make(__('admin.activity_log.sec_changes'))
                     ->schema([
                         TextEntry::make('attribute_changes')
                             ->label('')
@@ -234,7 +265,7 @@ class ActivityLogResource extends Resource
                                 $keys = collect(array_keys($old + $attrs))->unique()->sort()->values();
 
                                 if ($keys->isEmpty()) {
-                                    return '<p class="text-gray-400 italic text-sm py-2">No attribute changes recorded.</p>';
+                                    return '<p class="text-gray-400 italic text-sm py-2">' . e(__('admin.activity_log.no_changes_recorded')) . '</p>';
                                 }
 
                                 $formatValue = function ($v): string {
@@ -248,9 +279,9 @@ class ActivityLogResource extends Resource
                                 $showOld = in_array($event, ['updated', 'deleted']);
                                 $showNew = in_array($event, ['updated', 'created']);
 
-                                $headerCols  = '<th class="text-left py-2 px-3 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 w-1/4">Attribute</th>';
-                                if ($showOld) $headerCols .= '<th class="text-left py-2 px-3 text-xs font-semibold uppercase tracking-wider text-red-500 bg-gray-50 dark:bg-gray-800">Old Value</th>';
-                                if ($showNew) $headerCols .= '<th class="text-left py-2 px-3 text-xs font-semibold uppercase tracking-wider text-green-600 bg-gray-50 dark:bg-gray-800">New Value</th>';
+                                $headerCols  = '<th class="text-start py-2 px-3 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 w-1/4">' . e(__('admin.activity_log.attribute')) . '</th>';
+                                if ($showOld) $headerCols .= '<th class="text-start py-2 px-3 text-xs font-semibold uppercase tracking-wider text-red-500 bg-gray-50 dark:bg-gray-800">' . e(__('admin.activity_log.old_value')) . '</th>';
+                                if ($showNew) $headerCols .= '<th class="text-start py-2 px-3 text-xs font-semibold uppercase tracking-wider text-green-600 bg-gray-50 dark:bg-gray-800">' . e(__('admin.activity_log.new_value')) . '</th>';
 
                                 $rows = $keys->map(function ($key) use ($old, $attrs, $showOld, $showNew, $formatValue, $event) {
                                     $oldVal   = array_key_exists($key, $old)   ? $old[$key]   : null;

@@ -7,9 +7,9 @@
             <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-primary" viewBox="0 0 20 20" fill="currentColor">
                 <path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.534-.398-2.654A1 1 0 005.05 6.05 6.981 6.981 0 003 11a7 7 0 1011.95-4.95c-.592-.591-.98-.985-1.348-1.467-.363-.476-.724-1.063-1.207-2.03zM12.12 15.12A3 3 0 017 13s.879.5 2.5.5c0-1 .5-4 1.25-4.5.5 1 .786 1.293 1.371 1.879A2.99 2.99 0 0113 13a2.99 2.99 0 01-.879 2.121z" clip-rule="evenodd" />
             </svg>
-            Special Offers
+            {{ __('sales.offers.title') }}
         </h1>
-        <p class="text-gray-500 mt-2">Discover exclusive hot deals, installments, and promotional pricing.</p>
+        <p class="text-gray-500 mt-2">{{ __('sales.offers.subtitle') }}</p>
     </div>
 
     @if($priceEntries->isEmpty())
@@ -19,8 +19,8 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>
                 </svg>
             </div>
-            <h3 class="text-lg font-medium text-gray-900">No Active Offers</h3>
-            <p class="mt-2 text-gray-500 max-w-sm mx-auto">There are currently no active special offers for your assigned brands. Check back later!</p>
+            <h3 class="text-lg font-medium text-gray-900">{{ __('sales.offers.empty_title') }}</h3>
+            <p class="mt-2 text-gray-500 max-w-sm mx-auto">{{ __('sales.offers.empty_body') }}</p>
         </div>
     @else
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -43,7 +43,7 @@
         <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
             <path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.534-.398-2.654A1 1 0 005.05 6.05 6.981 6.981 0 003 11a7 7 0 1011.95-4.95c-.592-.591-.98-.985-1.348-1.467-.363-.476-.724-1.063-1.207-2.03zM12.12 15.12A3 3 0 017 13s.879.5 2.5.5c0-1 .5-4 1.25-4.5.5 1 .786 1.293 1.371 1.879A2.99 2.99 0 0113 13a2.99 2.99 0 01-.879 2.121z" clip-rule="evenodd" />
         </svg>
-        HOT DEAL
+        {{ __('sales.offers.hot_deal') }}
     </div>
 
     <!-- Brand Logo bg -->
@@ -53,24 +53,24 @@
         @endif
         <div class="relative z-10 text-center">
             <h3 class="text-xl font-bold text-gray-900 leading-tight">{{ $entry->model_sales_code ?? $entry->car?->model_sales_code ?? $entry->crm_id ?? 'N/A' }}</h3>
-            <p class="text-xs font-semibold text-primary mt-1 uppercase tracking-wider">{{ $entry->brand?->name ?? 'Unknown Brand' }} • {{ $entry->year }}</p>
+            <p class="text-xs font-semibold text-primary mt-1 uppercase tracking-wider">{{ $entry->brand?->name ?? __('sales.offers.unknown_brand') }} • {{ $entry->year }}</p>
         </div>
     </div>
     
     <div class="p-6 flex-grow flex flex-col">
         <!-- Offer Title & Price Basis -->
         <div class="mb-3 flex flex-col gap-1.5">
-            <h4 class="text-lg font-bold text-gray-900 leading-snug">{{ $offer['title'] ?? 'Special Promotion' }}</h4>
+            <h4 class="text-lg font-bold text-gray-900 leading-snug">{{ $offer['title'] ?? __('sales.offers.default_title') }}</h4>
             <div class="flex flex-wrap items-center gap-1.5">
                 <span class="inline-flex items-center w-fit px-2.5 py-0.5 rounded-full text-[11px] font-semibold {{ $offerBasis === \App\Models\PriceEntry::OFFER_BASIS_OFFICIAL ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-gray-100 text-gray-600 border border-gray-200' }}">
                     {{ $offerBasisLabel }}
                 </span>
                 @if($entry->has_conflict)
                     <span
-                        title="CRM Conflict: {{ $entry->conflict_summary }}"
+                        title="{{ __('sales.models.crm_conflict_title', ['summary' => $entry->conflict_summary]) }}"
                         class="inline-flex items-center gap-1 w-fit px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"
                     >
-                        CRM Sync Review
+                        {{ __('sales.models.crm_sync_review') }}
                     </span>
                 @endif
             </div>
@@ -80,15 +80,15 @@
         <div class="mb-4">
             @if($entry->hold_status === 'Wishing List')
                 <div class="flex items-end gap-2 mb-1">
-                    <span class="text-xl font-bold italic text-gray-500 mt-1">Wishing List</span>
+                    <span class="text-xl font-bold italic text-gray-500 mt-1">{{ __('sales.models.wishing_list') }}</span>
                 </div>
             @else
-                <div class="flex items-end gap-2 mb-1">
+                <div class="flex items-end gap-2 mb-1" dir="ltr">
                     <span class="text-3xl font-extrabold text-primary">{{ number_format($finalPrice, 2) }}</span>
-                    <span class="text-sm font-bold text-gray-500 mb-1">EGP</span>
+                    <span class="text-sm font-bold text-gray-500 mb-1">{{ __('sales.currency') }}</span>
                 </div>
                 <div class="text-sm text-gray-400 line-through">
-                    Was: {{ number_format($basePrice, 2) }} EGP
+                    {{ __('sales.offers.was_price', ['price' => number_format($basePrice, 2)]) }}
                 </div>
             @endif
         </div>
@@ -103,7 +103,7 @@
         <!-- Available Colors -->
         @if(!empty($entry->available_colors) && count($entry->available_colors) > 0)
             <div class="mt-auto pt-4 border-t border-gray-100">
-                <p class="text-xs font-semibold text-gray-500 mb-2 uppercase tracking-wider">Available Colors</p>
+                <p class="text-xs font-semibold text-gray-500 mb-2 uppercase tracking-wider">{{ __('sales.models.available_colors') }}</p>
                 <div class="flex flex-wrap gap-2">
                     @foreach($entry->available_colors as $color)
                         <div class="group/color relative flex items-center">
@@ -121,7 +121,7 @@
     <!-- Action Button -->
     <div class="px-6 py-4 bg-gray-50 border-t border-gray-100">
         <a href="{{ $entry->sales_portal_url }}" class="w-full flex justify-center items-center px-4 py-2.5 border border-transparent text-sm font-bold rounded-lg shadow-sm text-white bg-gray-900 hover:bg-black focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900 transition-colors">
-            View Vehicle Details
+            {{ __('sales.offers.view_details') }}
         </a>
     </div>
 </div>
