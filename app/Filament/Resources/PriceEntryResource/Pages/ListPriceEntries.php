@@ -71,35 +71,64 @@ class ListPriceEntries extends ListRecords
         return [
             'all' => Tab::make('All'),
             'requires_review' => Tab::make('Requires Review')
-                ->modifyQueryUsing(function (Builder $query) {
-                    $columnMap = [
-                        'official_price'   => 'official_price',
-                        'model_name'       => 'model_name',
-                        'model_sales_code' => 'model_sales_code',
-                        'year'             => 'year',
-                        'brand_id'         => 'brand_id',
-                        'crm_hold_status'  => 'hold_status',
-                    ];
-
-                    return $query->whereHas('car', function (Builder $carQuery) use ($columnMap) {
-                        $carQuery->where(function ($q) use ($columnMap) {
-                            foreach ($columnMap as $crmField => $priceField) {
-                                $q->orWhere(function ($subQ) use ($crmField, $priceField) {
-                                    if ($priceField === 'official_price') {
-                                        $subQ->whereRaw("ROUND(CAST(COALESCE(cars.{$crmField}, 0) AS DECIMAL(15,2)), 2) != ROUND(CAST(COALESCE(price_entries.{$priceField}, 0) AS DECIMAL(15,2)), 2)");
-                                    } elseif (in_array($priceField, ['model_name', 'model_sales_code', 'hold_status'])) {
-                                        $subQ->whereRaw("TRIM(LOWER(COALESCE(cars.{$crmField}, ''))) != TRIM(LOWER(COALESCE(price_entries.{$priceField}, '')))");
-                                    } else {
-                                        $subQ->whereRaw("COALESCE(cars.{$crmField}, 0) != COALESCE(price_entries.{$priceField}, 0)");
-                                    }
-                                    
-                                    // Ensure this specific field hasn't been ignored
-                                    $subQ->whereNull("price_entries.ignored_crm_updates->{$priceField}");
-                                });
-                            }
-                        });
-                    });
-                }),
+                ->modifyQueryUsing(fn (Builder $query): Builder => PriceEntryResource::applyConflictConstraint($query, true)),
         ];
+    }
+
+    /**
+     * Applies state from an Excel-style column header filter directly into Filament's
+     * native `$tableFilters` array so indicators, pagination, tabs, and exports stay in sync.
+     *
+     * @param  array<string, mixed>  $state
+     */
+    public function applyColumnFilter(string $filterName, array $state): void
+    {
+        if (! $this->getTable()->getFilter($filterName)) {
+            return;
+        }
+
+        $normalized = [];
+
+        if (array_key_exists('values', $state)) {
+            $normalized['values'] = array_values(array_filter(
+                array_map(static fn ($v): string => trim((string) $v), (array) $state['values']),
+                static fn (string $v): bool => $v !== '',
+            ));
+        }
+
+        if (array_key_exists('value', $state)) {
+            $val = $state['value'];
+            if (is_bool($val)) {
+                $normalized['value'] = $val;
+            } elseif ($val === null || trim((string) $val) === '') {
+                $normalized['value'] = null;
+            } else {
+                $normalized['value'] = trim((string) $val);
+            }
+        }
+
+        if (array_key_exists('min', $state) || array_key_exists('max', $state)) {
+            $min = $state['min'] ?? null;
+            $max = $state['max'] ?? null;
+            $normalized['min'] = (filled($min) && is_numeric($min)) ? (string) $min : null;
+            $normalized['max'] = (filled($max) && is_numeric($max)) ? (string) $max : null;
+        }
+
+        $this->tableFilters ??= [];
+        $this->tableFilters[$filterName] = $normalized;
+
+        $this->updatedTableFilters();
+    }
+
+    /**
+     * Clears a single Excel-style column header filter via Filament's native filter removal.
+     */
+    public function clearColumnFilter(string $filterName): void
+    {
+        if (! $this->getTable()->getFilter($filterName)) {
+            return;
+        }
+
+        $this->removeTableFilter($filterName);
     }
 }
