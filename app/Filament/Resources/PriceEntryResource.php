@@ -6,6 +6,7 @@ use App\Filament\Exports\PriceEntryExporter;
 use App\Filament\Imports\PriceEntryImporter;
 use App\Filament\Resources\PriceEntryResource\Pages;
 use App\Filament\Resources\PriceEntryResource\RelationManagers\ActivityLogsRelationManager;
+use App\Models\Brand;
 use App\Models\Car;
 use App\Models\PriceEntry;
 use App\Policies\PriceEntryPolicy;
@@ -19,8 +20,10 @@ use Filament\Tables;
 use Filament\Actions;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ImportAction;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 
 class PriceEntryResource extends Resource
 {
@@ -47,7 +50,7 @@ class PriceEntryResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
+        $query = parent::getEloquentQuery()->with(['brand', 'car']);
         $user = auth()->user();
 
         // Bypass scoping for super admins
@@ -71,6 +74,222 @@ class PriceEntryResource extends Resource
         $query->where('hold_status', '!=', 'STOP');
 
         return $query;
+    }
+
+    /**
+     * Applies the CRM conflict predicate (shared between the `Requires Review` tab
+     * and the `Conflict` column filter so both use identical mismatch semantics).
+     */
+    public static function applyConflictConstraint(Builder $query, bool $hasConflict): Builder
+    {
+        $columnMap = [
+            'official_price'   => 'official_price',
+            'model_name'       => 'model_name',
+            'model_sales_code' => 'model_sales_code',
+            'year'             => 'year',
+            'brand_id'         => 'brand_id',
+            'crm_hold_status'  => 'hold_status',
+        ];
+
+        $carMismatchClosure = static function (Builder $carQuery) use ($columnMap): void {
+            $carQuery->where(function (Builder $q) use ($columnMap): void {
+                foreach ($columnMap as $crmField => $priceField) {
+                    $q->orWhere(function (Builder $subQ) use ($crmField, $priceField): void {
+                        if ($priceField === 'official_price') {
+                            $subQ->whereRaw("ROUND(CAST(COALESCE(cars.{$crmField}, 0) AS DECIMAL(15,2)), 2) != ROUND(CAST(COALESCE(price_entries.{$priceField}, 0) AS DECIMAL(15,2)), 2)");
+                        } elseif (in_array($priceField, ['model_name', 'model_sales_code', 'hold_status'], true)) {
+                            $subQ->whereRaw("TRIM(LOWER(COALESCE(cars.{$crmField}, ''))) != TRIM(LOWER(COALESCE(price_entries.{$priceField}, '')))");
+                        } else {
+                            $subQ->whereRaw("COALESCE(cars.{$crmField}, 0) != COALESCE(price_entries.{$priceField}, 0)");
+                        }
+
+                        // Ensure this specific field hasn't been ignored
+                        $subQ->whereNull("price_entries.ignored_crm_updates->{$priceField}");
+                    });
+                }
+            });
+        };
+
+        return $hasConflict
+            ? $query->whereHas('car', $carMismatchClosure)
+            : $query->whereDoesntHave('car', $carMismatchClosure);
+    }
+
+    /**
+     * Scoped Brand options for the Excel-style Brand column header filter.
+     *
+     * @return array<int|string, string>
+     */
+    public static function getBrandFilterOptions(): array
+    {
+        $user = auth()->user();
+
+        if (! $user) {
+            return [];
+        }
+
+        $query = Brand::query()->orderBy('name');
+
+        if (! $user->hasRole('super_admin') && ! (method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess())) {
+            $brandIds = $user->accessibleBrandIds();
+            if (empty($brandIds)) {
+                return [];
+            }
+            $query->whereIn('id', $brandIds);
+        }
+
+        return $query->pluck('name', 'id')->all();
+    }
+
+    /**
+     * Scoped distinct Model options for the Excel-style Model column header filter.
+     *
+     * @return array<string, string>
+     */
+    public static function getModelFilterOptions(): array
+    {
+        return static::getEloquentQuery()
+            ->reorder()
+            ->whereNotNull('model_name')
+            ->where('model_name', '!=', '')
+            ->distinct()
+            ->orderBy('model_name')
+            ->pluck('model_name', 'model_name')
+            ->all();
+    }
+
+    /**
+     * Scoped distinct CRM ID options (from `price_entries.crm_id` and linked `cars.crm_id`).
+     *
+     * @return array<string, string>
+     */
+    public static function getCrmIdFilterOptions(): array
+    {
+        $directIds = static::getEloquentQuery()
+            ->reorder()
+            ->whereNotNull('price_entries.crm_id')
+            ->where('price_entries.crm_id', '!=', '')
+            ->distinct()
+            ->pluck('price_entries.crm_id')
+            ->all();
+
+        $carIds = static::getEloquentQuery()
+            ->reorder()
+            ->where(function (Builder $q): void {
+                $q->whereNull('price_entries.crm_id')
+                    ->orWhere('price_entries.crm_id', '');
+            })
+            ->whereNotNull('price_entries.car_id')
+            ->distinct()
+            ->pluck('price_entries.car_id')
+            ->all();
+
+        $fallbackCarCrmIds = empty($carIds)
+            ? []
+            : Car::query()
+                ->whereIn('id', $carIds)
+                ->whereNotNull('crm_id')
+                ->where('crm_id', '!=', '')
+                ->distinct()
+                ->pluck('crm_id')
+                ->all();
+
+        $merged = array_values(array_unique(array_filter(
+            array_map(static fn ($v): string => trim((string) $v), array_merge($directIds, $fallbackCarCrmIds)),
+            static fn (string $v): bool => $v !== '',
+        )));
+
+        sort($merged, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return empty($merged) ? [] : array_combine($merged, $merged);
+    }
+
+    /**
+     * Scoped distinct Sales Code options for the Excel-style Sales Code dropdown filter.
+     *
+     * @return array<string, string>
+     */
+    public static function getSalesCodeFilterOptions(): array
+    {
+        return static::getEloquentQuery()
+            ->reorder()
+            ->whereNotNull('model_sales_code')
+            ->where('model_sales_code', '!=', '')
+            ->distinct()
+            ->orderBy('model_sales_code')
+            ->pluck('model_sales_code', 'model_sales_code')
+            ->all();
+    }
+
+    /**
+     * Scoped distinct formatted numeric price options for Excel-style price dropdown filters.
+     *
+     * @return array<string, string>
+     */
+    public static function getPriceFilterOptions(string $column): array
+    {
+        $allowedColumns = ['official_price', 'execution_price', 'max_selling_price'];
+        if (! in_array($column, $allowedColumns, true)) {
+            return [];
+        }
+
+        $rawValues = static::getEloquentQuery()
+            ->reorder()
+            ->whereNotNull($column)
+            ->distinct()
+            ->orderBy($column)
+            ->pluck($column)
+            ->all();
+
+        $options = [];
+        foreach ($rawValues as $value) {
+            if (! is_numeric($value)) {
+                continue;
+            }
+            $numeric = round((float) $value, 2);
+            $key = number_format($numeric, 2, '.', '');
+            $options[$key] = number_format($numeric, 2) . ' EGP';
+        }
+
+        return $options;
+    }
+
+    /**
+     * Role-scoped Hold status options (hides STOP for non-super_admin users).
+     *
+     * @return array<string, string>
+     */
+    public static function getHoldStatusFilterOptions(): array
+    {
+        $options = [
+            'NO'           => 'No (Available)',
+            'YES'          => 'Yes (Hidden)',
+            'Wishing List' => 'Wishing List',
+        ];
+
+        if (auth()->user()?->hasRole('super_admin')) {
+            $options['STOP'] = 'STOP';
+        }
+
+        return $options;
+    }
+
+    /**
+     * Renders an Excel-style interactive column header filter trigger + teleported popover
+     * bound directly to Filament's native `$tableFilters` state.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    protected static function excelColumnLabel(string $title, string $filterName, string $type, array $config = []): HtmlString
+    {
+        return new HtmlString(
+            view('filament.tables.excel-column-filter-header', [
+                'title'      => $title,
+                'filterName' => $filterName,
+                'type'       => $type,
+                'config'     => $config,
+            ])->render()
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -588,7 +807,11 @@ class PriceEntryResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\IconColumn::make('conflict')
-                    ->label('Conflict')
+                    ->label(fn (): HtmlString => static::excelColumnLabel('Conflict', 'conflict', 'ternary', [
+                        'placeholder' => 'All Entries',
+                        'trueLabel'   => 'Has Conflict',
+                        'falseLabel'  => 'No Conflict',
+                    ]))
                     ->boolean()
                     ->trueIcon('heroicon-o-exclamation-triangle')
                     ->falseIcon('heroicon-o-check-circle')
@@ -601,46 +824,61 @@ class PriceEntryResource extends Resource
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('crm_id')
-                    ->label('CRM ID')
+                    ->label(fn (): HtmlString => static::excelColumnLabel('CRM ID', 'crm_id', 'multi-select', [
+                        'options' => static::getCrmIdFilterOptions(),
+                    ]))
                     ->getStateUsing(fn (PriceEntry $record): ?string => filled($record->crm_id) ? $record->crm_id : $record->car?->crm_id)
                     ->sortable()
                     ->searchable(),
 
                 Tables\Columns\TextColumn::make('model_name')
-                    ->label('Model')
+                    ->label(fn (): HtmlString => static::excelColumnLabel('Model', 'model_name', 'multi-select', [
+                        'options' => static::getModelFilterOptions(),
+                    ]))
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('model_sales_code')
-                    ->label('Sales Code')
+                    ->label(fn (): HtmlString => static::excelColumnLabel('Sales Code', 'model_sales_code', 'multi-select', [
+                        'options' => static::getSalesCodeFilterOptions(),
+                        'wide'    => true,
+                    ]))
                     ->searchable()
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('brand.name')
-                    ->label('Brand')
+                    ->label(fn (): HtmlString => static::excelColumnLabel('Brand', 'brand', 'multi-select', [
+                        'options' => static::getBrandFilterOptions(),
+                    ]))
                     ->badge()
                     ->sortable()
                     ->toggleable(),
 
-               Tables\Columns\TextInputColumn::make('official_price')
-    ->label('Official Price (EGP)')
-    ->type('number')
-    ->sortable()
-    ->rules(['required', 'numeric', 'min:0'])
-    ->disabled(fn (): bool => ! PriceEntryPolicy::canFullyUpdate(auth()->user()))
-    ->toggleable(),
+                Tables\Columns\TextInputColumn::make('official_price')
+                    ->label(fn (): HtmlString => static::excelColumnLabel('Official Price (EGP)', 'official_price', 'multi-select', [
+                        'options' => static::getPriceFilterOptions('official_price'),
+                    ]))
+                    ->type('number')
+                    ->sortable()
+                    ->rules(['required', 'numeric', 'min:0'])
+                    ->disabled(fn (): bool => ! PriceEntryPolicy::canFullyUpdate(auth()->user()))
+                    ->toggleable(),
 
-Tables\Columns\TextInputColumn::make('execution_price')
-    ->label('total retail price')
-    ->type('number')
-    ->sortable()
-    ->rules(['required', 'numeric', 'min:0'])
-    ->disabled(fn (): bool => ! PriceEntryPolicy::canFullyUpdate(auth()->user()))
-    ->toggleable(),
+                Tables\Columns\TextInputColumn::make('execution_price')
+                    ->label(fn (): HtmlString => static::excelColumnLabel('total retail price', 'execution_price', 'multi-select', [
+                        'options' => static::getPriceFilterOptions('execution_price'),
+                    ]))
+                    ->type('number')
+                    ->sortable()
+                    ->rules(['required', 'numeric', 'min:0'])
+                    ->disabled(fn (): bool => ! PriceEntryPolicy::canFullyUpdate(auth()->user()))
+                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('max_selling_price')
-                    ->label('retail price "5%"')
+                    ->label(fn (): HtmlString => static::excelColumnLabel('retail price "5%"', 'max_selling_price', 'multi-select', [
+                        'options' => static::getPriceFilterOptions('max_selling_price'),
+                    ]))
                     ->money('EGP')
                     ->sortable()
                     ->color('success')
@@ -654,7 +892,9 @@ Tables\Columns\TextInputColumn::make('execution_price')
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\SelectColumn::make('hold_status')
-                    ->label('Hold')
+                    ->label(fn (): HtmlString => static::excelColumnLabel('Hold', 'hold_status', 'multi-select', [
+                        'options' => static::getHoldStatusFilterOptions(),
+                    ]))
                     ->options([
                         'NO'           => 'No (Available)',
                         'YES'          => 'Yes (Hidden)',
@@ -666,13 +906,21 @@ Tables\Columns\TextInputColumn::make('execution_price')
                     ->toggleable(),
 
                 Tables\Columns\IconColumn::make('offers_count')
-                    ->label('Has Offers')
+                    ->label(fn (): HtmlString => static::excelColumnLabel('Has Offers', 'has_offers', 'ternary', [
+                        'placeholder' => 'All Entries',
+                        'trueLabel'   => 'With Offers',
+                        'falseLabel'  => 'Without Offers',
+                    ]))
                     ->getStateUsing(fn (PriceEntry $record) => ! empty($record->offers))
                     ->boolean()
                     ->toggleable(),
 
                 Tables\Columns\IconColumn::make('is_manual_override')
-                    ->label('Manual Override')
+                    ->label(fn (): HtmlString => static::excelColumnLabel('Manual Override', 'is_manual_override', 'ternary', [
+                        'placeholder' => 'All Entries',
+                        'trueLabel'   => 'Manual Overrides Only',
+                        'falseLabel'  => 'Auto-Calculated Only',
+                    ]))
                     ->boolean()
                     ->trueIcon('heroicon-o-wrench-screwdriver')
                     ->falseIcon('heroicon-o-calculator')
@@ -689,24 +937,170 @@ Tables\Columns\TextInputColumn::make('execution_price')
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('brand')
-                    ->relationship('brand', 'name')
+                    ->label('Brand')
+                    ->relationship(
+                        name: 'brand',
+                        titleAttribute: 'name',
+                        modifyQueryUsing: function (Builder $query): Builder {
+                            $user = auth()->user();
+
+                            if (! $user) {
+                                return $query->whereRaw('0 = 1');
+                            }
+
+                            if (! $user->hasRole('super_admin') && ! (method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess())) {
+                                $brandIds = $user->accessibleBrandIds();
+                                if (empty($brandIds)) {
+                                    return $query->whereRaw('0 = 1');
+                                }
+                                $query->whereIn('brands.id', $brandIds);
+                            }
+
+                            return $query->orderBy('brands.name');
+                        },
+                    )
+                    ->multiple()
                     ->searchable()
-                    ->preload(),
+                    ->preload()
+                    ->placeholder('All Brands'),
+
+                Tables\Filters\SelectFilter::make('model_name')
+                    ->label('Model')
+                    ->multiple()
+                    ->searchable()
+                    ->placeholder('All Models')
+                    ->options(fn (): array => static::getModelFilterOptions())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $values = array_values(array_filter((array) ($data['values'] ?? []), static fn ($v): bool => filled($v)));
+
+                        return empty($values) ? $query : $query->whereIn('price_entries.model_name', $values);
+                    }),
+
+                Tables\Filters\SelectFilter::make('model_sales_code')
+                    ->label('Sales Code')
+                    ->multiple()
+                    ->searchable()
+                    ->placeholder('All Sales Codes')
+                    ->options(fn (): array => static::getSalesCodeFilterOptions())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $values = array_values(array_filter((array) ($data['values'] ?? []), static fn ($v): bool => filled($v)));
+
+                        return empty($values) ? $query : $query->whereIn('price_entries.model_sales_code', $values);
+                    }),
+
+                Tables\Filters\SelectFilter::make('crm_id')
+                    ->label('CRM ID')
+                    ->multiple()
+                    ->searchable()
+                    ->placeholder('All CRM IDs')
+                    ->options(fn (): array => static::getCrmIdFilterOptions())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $values = array_values(array_filter(
+                            array_map(static fn ($v): string => trim((string) $v), (array) ($data['values'] ?? [])),
+                            static fn (string $v): bool => $v !== '',
+                        ));
+
+                        if (empty($values)) {
+                            return $query;
+                        }
+
+                        return $query->where(function (Builder $sub) use ($values): void {
+                            $sub->whereIn('price_entries.crm_id', $values)
+                                ->orWhere(function (Builder $fallback) use ($values): void {
+                                    $fallback->where(function (Builder $emptyCrm): void {
+                                        $emptyCrm->whereNull('price_entries.crm_id')
+                                            ->orWhere('price_entries.crm_id', '');
+                                    })->whereHas('car', fn (Builder $carQuery): Builder => $carQuery->whereIn('cars.crm_id', $values));
+                                });
+                        });
+                    }),
 
                 Tables\Filters\SelectFilter::make('hold_status')
-                    ->options([
-                        'NO'           => 'No (Available)',
-                        'YES'          => 'Yes (Hidden)',
-                        'Wishing List' => 'Wishing List',
-                        'STOP'         => 'STOP',
-                    ]),
+                    ->label('Hold')
+                    ->multiple()
+                    ->placeholder('All Hold Statuses')
+                    ->options(fn (): array => static::getHoldStatusFilterOptions()),
+
+                Tables\Filters\TernaryFilter::make('conflict')
+                    ->label('Conflict')
+                    ->placeholder('All Entries')
+                    ->trueLabel('Has Conflict')
+                    ->falseLabel('No Conflict')
+                    ->queries(
+                        true: fn (Builder $query): Builder => static::applyConflictConstraint($query, true),
+                        false: fn (Builder $query): Builder => static::applyConflictConstraint($query, false),
+                        blank: fn (Builder $query): Builder => $query,
+                    ),
+
+                Tables\Filters\SelectFilter::make('official_price')
+                    ->label('Official Price (EGP)')
+                    ->multiple()
+                    ->searchable()
+                    ->placeholder('All Official Prices')
+                    ->options(fn (): array => static::getPriceFilterOptions('official_price'))
+                    ->query(function (Builder $query, array $data): Builder {
+                        $values = array_values(array_map(
+                            static fn ($v): float => round((float) $v, 2),
+                            array_filter((array) ($data['values'] ?? []), static fn ($v): bool => filled($v) && is_numeric($v)),
+                        ));
+
+                        return empty($values) ? $query : $query->whereIn('price_entries.official_price', $values);
+                    }),
+
+                Tables\Filters\SelectFilter::make('execution_price')
+                    ->label('Total Retail Price')
+                    ->multiple()
+                    ->searchable()
+                    ->placeholder('All Total Retail Prices')
+                    ->options(fn (): array => static::getPriceFilterOptions('execution_price'))
+                    ->query(function (Builder $query, array $data): Builder {
+                        $values = array_values(array_map(
+                            static fn ($v): float => round((float) $v, 2),
+                            array_filter((array) ($data['values'] ?? []), static fn ($v): bool => filled($v) && is_numeric($v)),
+                        ));
+
+                        return empty($values) ? $query : $query->whereIn('price_entries.execution_price', $values);
+                    }),
+
+                Tables\Filters\SelectFilter::make('max_selling_price')
+                    ->label('Retail Price "5%"')
+                    ->multiple()
+                    ->searchable()
+                    ->placeholder('All 5% Retail Prices')
+                    ->options(fn (): array => static::getPriceFilterOptions('max_selling_price'))
+                    ->query(function (Builder $query, array $data): Builder {
+                        $values = array_values(array_map(
+                            static fn ($v): float => round((float) $v, 2),
+                            array_filter((array) ($data['values'] ?? []), static fn ($v): bool => filled($v) && is_numeric($v)),
+                        ));
+
+                        return empty($values) ? $query : $query->whereIn('price_entries.max_selling_price', $values);
+                    }),
+
+                Tables\Filters\TernaryFilter::make('has_offers')
+                    ->label('Has Offers')
+                    ->placeholder('All Entries')
+                    ->trueLabel('With Offers')
+                    ->falseLabel('Without Offers')
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query
+                            ->whereNotNull('price_entries.offers')
+                            ->where('price_entries.offers', '!=', '[]')
+                            ->where('price_entries.offers', '!=', ''),
+                        false: fn (Builder $query): Builder => $query->where(function (Builder $sub): void {
+                            $sub->whereNull('price_entries.offers')
+                                ->orWhere('price_entries.offers', '[]')
+                                ->orWhere('price_entries.offers', '');
+                        }),
+                        blank: fn (Builder $query): Builder => $query,
+                    ),
 
                 Tables\Filters\TernaryFilter::make('is_manual_override')
                     ->label('Manual Override')
                     ->placeholder('All Entries')
                     ->trueLabel('Manual Overrides Only')
                     ->falseLabel('Auto-Calculated Only'),
-            ])
+            ], layout: FiltersLayout::Hidden)
             ->headerActions([
                 ImportAction::make()
                     ->importer(PriceEntryImporter::class)
