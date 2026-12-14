@@ -28,7 +28,7 @@
     }
 
     $totalImages = count($galleryUrls);
-    $vehicleTitle = $title ?? ($car ? "{$car->brand?->name} {$car->model_name} • {$car->model_sales_code}" : 'Vehicle Photo Gallery');
+    $vehicleTitle = $title ?? ($car ? "{$car->brand?->name} {$car->model_name} • {$car->model_sales_code}" : __('sales.gallery.default_title'));
 @endphp
 
 <div
@@ -113,15 +113,15 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
                 </svg>
             </div>
-            <h4 class="text-base sm:text-lg font-bold text-gray-800 dark:text-gray-200">No Photos Available Yet</h4>
+            <h4 class="text-base sm:text-lg font-bold text-gray-800 dark:text-gray-200">{{ __('sales.gallery.empty_title') }}</h4>
             <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-sm">
-                Photos for <strong class="text-gray-700 dark:text-gray-300">{{ $vehicleTitle }}</strong> have not been uploaded by brand managers yet.
+                {{ __('sales.gallery.empty_body', ['vehicle' => $vehicleTitle]) }}
             </p>
             <div class="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-gray-400 dark:text-gray-500 bg-white dark:bg-gray-800 px-3 py-1.5 rounded-full border border-gray-200 dark:border-gray-700 shadow-sm">
                 <svg class="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <span>Automated WebP Gallery Ready</span>
+                <span>{{ __('sales.gallery.webp_ready') }}</span>
             </div>
         </div>
     @else
@@ -180,7 +180,7 @@
                         <svg class="w-3.5 h-3.5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
                         </svg>
-                        <span>Full Screen</span>
+                        <span>{{ __('sales.gallery.click_enlarge') }}</span>
                     </span>
 
                     {{-- Counter Pill --}}
@@ -200,7 +200,7 @@
                         <button
                             type="button"
                             @click.stop="prev()"
-                            aria-label="Previous Photo"
+                            aria-label="{{ __('sales.gallery.prev_photo') }}"
                             class="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/40 hover:bg-black/80 text-white backdrop-blur-md flex items-center justify-center transition-all duration-200 transform hover:scale-110 active:scale-95 shadow-xl border border-white/10 opacity-80 group-hover:opacity-100 focus:outline-none"
                         >
                             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -212,7 +212,7 @@
                         <button
                             type="button"
                             @click.stop="next()"
-                            aria-label="Next Photo"
+                            aria-label="{{ __('sales.gallery.next_photo') }}"
                             class="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/40 hover:bg-black/80 text-white backdrop-blur-md flex items-center justify-center transition-all duration-200 transform hover:scale-110 active:scale-95 shadow-xl border border-white/10 opacity-80 group-hover:opacity-100 focus:outline-none"
                         >
                             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">

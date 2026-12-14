@@ -32,8 +32,8 @@ class RecentSalesProfileUpdatesWidget extends BaseWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading('آخر تحديثات ملفات مندوبي المبيعات (Recent Sales Profile Updates)')
-            ->description('سجل التعديلات التي أجراها مندوبو المبيعات على بيانات حساباتهم من بوابة المبيعات.')
+            ->heading(__('admin.widgets.sales_profile_heading'))
+            ->description(__('admin.widgets.sales_profile_desc'))
             ->query(
                 Activity::query()
                     ->where('log_name', SalesProfileUpdateRecorder::LOG_NAME)
@@ -41,13 +41,13 @@ class RecentSalesProfileUpdatesWidget extends BaseWidget
             )
             ->columns([
                 Tables\Columns\TextColumn::make('sales_user_display')
-                    ->label('مندوب المبيعات')
+                    ->label(__('admin.widgets.sales_rep'))
                     ->weight('bold')
-                    ->getStateUsing(fn (Activity $record): string => (string) ($record->properties['sales_user_name'] ?? $record->subject?->name ?? 'مندوب مبيعات'))
+                    ->getStateUsing(fn (Activity $record): string => (string) ($record->properties['sales_user_name'] ?? $record->subject?->name ?? __('admin.widgets.sales_rep_fallback')))
                     ->description(fn (Activity $record): ?string => $record->properties['sales_user_email'] ?? $record->subject?->email),
 
                 Tables\Columns\TextColumn::make('changes_summary')
-                    ->label('الحقول المعدّلة (قبل ← بعد)')
+                    ->label(__('admin.widgets.changed_fields'))
                     ->html()
                     ->wrap()
                     ->getStateUsing(function (Activity $record): string {
@@ -68,14 +68,14 @@ class RecentSalesProfileUpdatesWidget extends BaseWidget
                     }),
 
                 Tables\Columns\TextColumn::make('created_at')
-                    ->label('وقت التحديث')
+                    ->label(__('admin.widgets.updated_at'))
                     ->since()
                     ->tooltip(fn (Activity $record): string => $record->created_at?->format('Y-m-d H:i:s') ?? '')
                     ->sortable(),
             ])
             ->actions([
                 Action::make('open_sales_user')
-                    ->label('عرض الحساب')
+                    ->label(__('admin.widgets.open_account'))
                     ->icon('heroicon-m-arrow-top-right-on-square')
                     ->url(function (Activity $record): ?string {
                         $subjectId = $record->subject_id ?? ($record->properties['sales_user_id'] ?? null);
@@ -90,8 +90,8 @@ class RecentSalesProfileUpdatesWidget extends BaseWidget
                         return (bool) ($subjectId && SalesUser::whereKey($subjectId)->exists());
                     }),
             ])
-            ->emptyStateHeading('لا توجد تحديثات لملفات مندوبي المبيعات بعد')
-            ->emptyStateDescription('عند قيام أي مندوب مبيعات بتحديث بيانات ملفه الشخصي ستظهر التغييرات هنا فوراً.')
+            ->emptyStateHeading(__('admin.widgets.empty_heading'))
+            ->emptyStateDescription(__('admin.widgets.empty_desc'))
             ->defaultPaginationPageOption(5)
             ->paginated([5, 10, 25]);
     }

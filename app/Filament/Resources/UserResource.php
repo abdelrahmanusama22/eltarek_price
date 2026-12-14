@@ -27,7 +27,22 @@ class UserResource extends Resource
 
     public static function getNavigationGroup(): string|\UnitEnum|null
     {
-        return 'Administration';
+        return __('admin.nav_groups.administration');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('admin.nav.users');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin.nav.user');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin.nav.users');
     }
 
     public static function getNavigationSort(): ?int
@@ -39,26 +54,29 @@ class UserResource extends Resource
     public static function form(Schema $form): Schema
     {
         return $form->schema([
-            Schemas\Components\Section::make('User Details')->schema([
+            Schemas\Components\Section::make(__('admin.user.sec_details'))->schema([
                 Forms\Components\TextInput::make('name')
+                    ->label(__('admin.common.name'))
                     ->required()
                     ->maxLength(255),
 
                 Forms\Components\TextInput::make('email')
+                    ->label(__('admin.common.email'))
                     ->email()
                     ->required()
                     ->unique(ignoreRecord: true)
                     ->validationMessages([
-                        'unique' => 'البريد الإلكتروني مسجّل بالفعل لحساب آخر.',
-                        'email'  => 'يرجى إدخال بريد إلكتروني صحيح.',
+                        'unique' => __('admin.user.email_unique'),
+                        'email'  => __('admin.user.email_invalid'),
                     ])
                     ->maxLength(255),
 
                 Forms\Components\TextInput::make('username')
+                    ->label(__('admin.common.username'))
                     ->required()
                     ->unique(ignoreRecord: true)
                     ->validationMessages([
-                        'unique' => 'اسم المستخدم مستخدم بالفعل لحساب آخر، يرجى اختيار اسم مختلف.',
+                        'unique' => __('admin.user.username_unique'),
                     ])
                     ->maxLength(255),
 
@@ -68,9 +86,10 @@ class UserResource extends Resource
                     ->required(fn (string $operation) => $operation === 'create')
                     ->dehydrated(fn (?string $state) => filled($state))
                     ->dehydrateStateUsing(fn (string $state) => Hash::make($state))
-                    ->label(fn (string $operation) => $operation === 'create' ? 'Password' : 'New Password (leave blank to keep current)'),
+                    ->label(fn (string $operation) => $operation === 'create' ? __('admin.common.password') : __('admin.common.new_password')),
 
                 Forms\Components\Select::make('roles')
+                    ->label(__('admin.user.roles'))
                     ->relationship(
                         name: 'roles',
                         titleAttribute: 'name',
@@ -85,7 +104,7 @@ class UserResource extends Resource
                         if (! auth()->user()?->hasRole('super_admin')) {
                             $superAdminRoleId = \Spatie\Permission\Models\Role::where('name', 'super_admin')->value('id');
                             if ($superAdminRoleId !== null && in_array((int) $superAdminRoleId, array_map('intval', $roleIds), true)) {
-                                abort(403, 'غير مصرّح بتعيين دور مدير النظام (Super Admin).');
+                                abort(403, __('admin.user.super_admin_forbidden'));
                             }
                         }
 
@@ -98,10 +117,10 @@ class UserResource extends Resource
                     ->live(),
 
                 Forms\Components\Toggle::make('all_brands')
-                    ->label('All Brands (كل الماركات)')
+                    ->label(__('admin.user.all_brands'))
                     ->helperText(fn (): string => auth()->user()?->hasRole('super_admin')
-                        ? 'تفعيل صلاحية الوصول لجميع الماركات الحالية والمستقبلية تلقائياً بدون الحاجة لاختيار كل ماركة على حدة.'
-                        : 'صلاحية تفعيل الوصول لكل الماركات مقتصرة على مدير النظام (Super Admin) فقط.')
+                        ? __('admin.user.all_brands_helper_sa')
+                        : __('admin.user.all_brands_helper_non'))
                     ->disabled(fn (): bool => ! (bool) auth()->user()?->hasRole('super_admin'))
                     ->dehydrated(fn (): bool => (bool) auth()->user()?->hasRole('super_admin'))
                     ->default(false)
@@ -113,14 +132,14 @@ class UserResource extends Resource
                     ->multiple()
                     ->searchable()
                     ->preload()
-                    ->label('Assigned Brands (الماركات المحددة)')
+                    ->label(__('admin.user.assigned_brands'))
                     ->disabled(fn (Get $get): bool => (bool) $get('all_brands'))
                     ->helperText(fn (Get $get): string => (bool) $get('all_brands')
-                        ? 'تم تفعيل الوصول لكل الماركات (All Brands).'
-                        : 'اختر الماركات المسموح بها، أو استخدم "تحديد الكل" لتحديد جميع الماركات الحالية دفعة واحدة.')
+                        ? __('admin.user.assigned_all_active')
+                        : __('admin.user.assigned_helper'))
                     ->hintActions([
                         Actions\Action::make('select_all_brands')
-                            ->label('تحديد الكل (Select All)')
+                            ->label(__('admin.user.select_all_brands'))
                             ->icon('heroicon-m-check-circle')
                             ->color('primary')
                             ->hidden(fn (Get $get): bool => (bool) $get('all_brands'))
@@ -128,7 +147,7 @@ class UserResource extends Resource
                                 $set('brands', Brand::query()->pluck('id')->map(fn ($id): string => (string) $id)->all());
                             }),
                         Actions\Action::make('clear_all_brands')
-                            ->label('مسح الكل (Clear)')
+                            ->label(__('admin.user.clear_all_brands'))
                             ->icon('heroicon-m-x-circle')
                             ->color('gray')
                             ->hidden(fn (Get $get): bool => (bool) $get('all_brands') || empty($get('brands')))
@@ -146,18 +165,22 @@ class UserResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name')
+                    ->label(__('admin.common.name'))
                     ->searchable()
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('email')
+                    ->label(__('admin.common.email'))
                     ->searchable()
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('username')
+                    ->label(__('admin.common.username'))
                     ->searchable()
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('roles.name')
+                    ->label(__('admin.user.roles'))
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'super_admin'   => 'danger',
@@ -166,31 +189,33 @@ class UserResource extends Resource
                         default         => 'gray',
                     })
                     ->formatStateUsing(fn (string $state) => match ($state) {
-                        'super_admin'   => 'Super Admin',
-                        'Brand Manager' => 'Brand Manager',
-                        'sales'         => 'Sales Rep',
+                        'super_admin'   => __('admin.user.role_super_admin'),
+                        'Brand Manager' => __('admin.user.role_brand_manager'),
+                        'sales'         => __('admin.user.role_sales'),
                         default         => str($state)->title(),
                     }),
 
                 Tables\Columns\TextColumn::make('authorized_brands_display')
-                    ->label('Authorized Brands')
+                    ->label(__('admin.user.authorized_brands'))
                     ->badge()
                     ->getStateUsing(function (User $record): array {
                         if ($record->hasAllBrandsAccess()) {
-                            return ['All Brands (كل الماركات)'];
+                            return [__('admin.user.all_brands_badge')];
                         }
 
                         return $record->brands->pluck('name')->all();
                     })
-                    ->color(fn (string $state): string => $state === 'All Brands (كل الماركات)' ? 'success' : 'primary'),
+                    ->color(fn (string $state): string => $state === __('admin.user.all_brands_badge') ? 'success' : 'primary'),
 
                 Tables\Columns\TextColumn::make('created_at')
+                    ->label(__('admin.common.created_at'))
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('roles')
+                    ->label(__('admin.user.roles'))
                     ->relationship('roles', 'name'),
             ])
             ->actions([

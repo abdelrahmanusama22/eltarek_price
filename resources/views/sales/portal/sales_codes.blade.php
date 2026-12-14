@@ -3,15 +3,15 @@
 @section('content')
 <!-- Breadcrumbs -->
 <nav class="flex mb-8 text-sm font-medium text-gray-500 overflow-x-auto whitespace-nowrap pb-2">
-    <ol class="inline-flex items-center space-x-2">
+    <ol class="inline-flex items-center gap-2">
         <li class="inline-flex items-center">
-            <a href="{{ route('sales.dashboard') }}" class="hover:text-primary transition-colors">Brands</a>
+            <a href="{{ route('sales.dashboard') }}" class="hover:text-primary transition-colors">{{ __('sales.brands.breadcrumb') }}</a>
         </li>
-        <li><span class="mx-2 text-gray-400">/</span></li>
+        <li><span class="mx-1 text-gray-400">/</span></li>
         <li class="inline-flex items-center">
             <a href="{{ route('sales.brand', $brand) }}" class="hover:text-primary transition-colors">{{ $brand->name }}</a>
         </li>
-        <li><span class="mx-2 text-gray-400">/</span></li>
+        <li><span class="mx-1 text-gray-400">/</span></li>
         <li class="text-gray-900 font-semibold" aria-current="page">
             {{ $model_name }}
         </li>
@@ -20,7 +20,7 @@
 
 <div class="mb-8">
     <h1 class="text-3xl font-bold text-gray-900 tracking-tight">{{ $brand->name }} {{ $model_name }}</h1>
-    <p class="text-gray-500 mt-1">Select a specific sales code to view detailed pricing and offers.</p>
+    <p class="text-gray-500 mt-1">{{ __('sales.models.select_code_sub') }}</p>
 </div>
 
 @if($priceEntries->isEmpty())
@@ -30,8 +30,8 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
             </svg>
         </div>
-        <h3 class="text-lg font-medium text-gray-900">No Inventory Found</h3>
-        <p class="mt-2 text-gray-500 max-w-sm mx-auto">There are no price lists or cars available for this model at the moment.</p>
+        <h3 class="text-lg font-medium text-gray-900">{{ __('sales.models.no_inventory_title') }}</h3>
+        <p class="mt-2 text-gray-500 max-w-sm mx-auto">{{ __('sales.models.no_inventory_body') }}</p>
     </div>
 @else
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -58,7 +58,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z" />
                                 </svg>
-                                <span>{{ count($entry->images) }} Photos</span>
+                                <span>{{ __('sales.models.photos_count', ['count' => count($entry->images)]) }}</span>
                             </span>
                         @endif
                     </div>
@@ -91,24 +91,24 @@
                             @endif
                             @if($entry->has_conflict)
                                 <span
-                                    title="CRM Conflict: {{ $entry->conflict_summary }}"
+                                    title="{{ __('sales.models.crm_conflict_title', ['summary' => $entry->conflict_summary]) }}"
                                     class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"
                                 >
                                     <svg class="w-3 h-3 text-amber-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                                         <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
                                     </svg>
-                                    CRM Sync Review
+                                    {{ __('sales.models.crm_sync_review') }}
                                 </span>
                             @endif
                         </div>
                     </div>
                     
                     <div class="mt-4 pb-4 border-b border-gray-100">
-                        <p class="text-sm text-gray-500 mb-1">Execution Price</p>
+                        <p class="text-sm text-gray-500 mb-1">{{ __('sales.models.execution_price') }}</p>
                         @if($entry->hold_status === 'Wishing List')
-                            <p class="text-xl font-bold italic text-gray-500 mt-1">Wishing List</p>
+                            <p class="text-xl font-bold italic text-gray-500 mt-1">{{ __('sales.models.wishing_list') }}</p>
                         @else
-                            <p class="text-2xl font-bold text-gray-900">{{ number_format($entry->execution_price, 2) }} <span class="text-sm font-normal text-gray-500">EGP</span></p>
+                            <p class="text-2xl font-bold text-gray-900" dir="ltr">{{ number_format($entry->execution_price, 2) }} <span class="text-sm font-normal text-gray-500">{{ __('sales.currency') }}</span></p>
                         @endif
                     </div>
                     
@@ -118,7 +118,7 @@
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
                                     <path fill-rule="evenodd" d="M5 2a1 1 0 011 1v1h1a1 1 0 010 2H6v1a1 1 0 01-2 0V6H3a1 1 0 010-2h1V3a1 1 0 011-1zm0 10a1 1 0 011 1v1h1a1 1 0 110 2H6v1a1 1 0 11-2 0v-1H3a1 1 0 110-2h1v-1a1 1 0 011-1zM12 2a1 1 0 01.967.744L14.146 7.2 17.5 9.134a1 1 0 010 1.732l-3.354 1.935-1.18 4.455a1 1 0 01-1.933 0L9.854 12.8 6.5 10.866a1 1 0 010-1.732l3.354-1.935 1.18-4.455A1 1 0 0112 2z" clip-rule="evenodd" />
                                 </svg>
-                                Special Offers Available
+                                {{ __('sales.models.special_offers_avail') }}
                             </span>
                         </div>
                     @endif
@@ -136,7 +136,7 @@
                                     <svg class="w-3.5 h-3.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
                                     </svg>
-                                    Available Colors
+                                    {{ __('sales.models.available_colors') }}
                                 </span>
                                 <span class="text-[11px] font-medium text-gray-400">{{ count($cardColors) }}</span>
                             </div>
@@ -166,7 +166,7 @@
                                         title="{{ implode(', ', array_column($extraColors, 'name')) }}"
                                         class="inline-flex items-center px-2 py-1 rounded-full bg-gray-100 border border-gray-200 text-[11px] font-semibold text-gray-600"
                                     >
-                                        +{{ count($extraColors) }} more
+                                        {{ __('sales.models.more_colors', ['count' => count($extraColors)]) }}
                                     </span>
                                 @endif
                             </div>
@@ -174,8 +174,9 @@
                     @endif
                 </div>
                 <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 text-right mt-auto">
-                    <a href="{{ $entry->sales_portal_url }}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-primary hover:bg-primary-dark focus:outline-none transition-colors w-full justify-center">
-                        View Price List &rarr;
+                    <a href="{{ $entry->sales_portal_url }}" class="inline-flex items-center gap-1.5 px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-primary hover:bg-primary-dark focus:outline-none transition-colors w-full justify-center">
+                        <span>{{ __('sales.models.view_price_list') }}</span>
+                        <span>{{ app()->getLocale() === 'ar' ? '←' : '→' }}</span>
                     </a>
                 </div>
             </div>

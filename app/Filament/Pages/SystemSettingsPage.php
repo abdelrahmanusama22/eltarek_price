@@ -22,17 +22,17 @@ class SystemSettingsPage extends Page
 
     public static function getNavigationLabel(): string
     {
-        return 'Portal Settings';
+        return __('admin.nav.portal_settings');
     }
 
     public function getTitle(): string|\Illuminate\Contracts\Support\Htmlable
     {
-        return 'Sales Portal Visibility Settings';
+        return __('admin.nav.portal_settings_title');
     }
 
     public static function getNavigationGroup(): string|\UnitEnum|null
     {
-        return 'Administration';
+        return __('admin.nav_groups.administration');
     }
 
     public static function getNavigationSort(): ?int
@@ -71,42 +71,42 @@ class SystemSettingsPage extends Page
     {
         return $form
             ->schema([
-                \Filament\Schemas\Components\Section::make('Sales Portal Visibility Toggles')
-                    ->description('Control which pricing components are displayed to Sales Representatives on the portal.')
+                \Filament\Schemas\Components\Section::make(__('admin.settings.sec_heading'))
+                    ->description(__('admin.settings.sec_desc'))
                     ->schema([
                         \Filament\Forms\Components\Toggle::make('show_official_price')
-                            ->label('Show Official Price')
-                            ->helperText('Display the Official Price row.')
+                            ->label(__('admin.settings.show_official'))
+                            ->helperText(__('admin.settings.show_official_help'))
                             ->inline(false),
 
                         \Filament\Forms\Components\Toggle::make('show_max_selling_price')
-                            ->label('Show Max Selling Price')
-                            ->helperText('Display the Max Selling Price row.')
+                            ->label(__('admin.settings.show_max'))
+                            ->helperText(__('admin.settings.show_max_help'))
                             ->inline(false),
 
                         \Filament\Forms\Components\Toggle::make('show_execution_price')
-                            ->label('Show Execution Price')
-                            ->helperText('Display the Execution Price row.')
+                            ->label(__('admin.settings.show_exec'))
+                            ->helperText(__('admin.settings.show_exec_help'))
                             ->inline(false),
 
                         \Filament\Forms\Components\Toggle::make('show_3m_protection_price')
-                            ->label('Show 3M Protection Price')
-                            ->helperText('Display the 3M protection breakdown row.')
+                            ->label(__('admin.settings.show_3m'))
+                            ->helperText(__('admin.settings.show_3m_help'))
                             ->inline(false),
 
                         \Filament\Forms\Components\Toggle::make('show_total_calculation')
-                            ->label('Show Total Calculation')
-                            ->helperText('Display the Total Calculation row.')
+                            ->label(__('admin.settings.show_total'))
+                            ->helperText(__('admin.settings.show_total_help'))
                             ->inline(false),
 
                         \Filament\Forms\Components\Toggle::make('show_availability_status')
-                            ->label('Show Availability Status')
-                            ->helperText('Display the Hold Status / Availability section.')
+                            ->label(__('admin.settings.show_availability'))
+                            ->helperText(__('admin.settings.show_avail_help'))
                             ->inline(false),
 
                         \Filament\Forms\Components\Toggle::make('show_special_offers')
-                            ->label('Show Special Offers')
-                            ->helperText('Display active installment and promotional offer cards.')
+                            ->label(__('admin.settings.show_offers'))
+                            ->helperText(__('admin.settings.show_offers_help'))
                             ->inline(false),
                     ])->columns(3),
             ])
@@ -133,7 +133,7 @@ class SystemSettingsPage extends Page
         SystemSetting::clearSalesPortalSettingsCache();
 
         Notification::make()
-            ->title('Settings saved successfully.')
+            ->title(__('admin.settings.saved_notif'))
             ->success()
             ->send();
     }
@@ -142,7 +142,7 @@ class SystemSettingsPage extends Page
     {
         return [
             \Filament\Actions\Action::make('save')
-                ->label('Save Settings')
+                ->label(__('admin.settings.save_btn'))
                 ->submit('save'),
         ];
     }

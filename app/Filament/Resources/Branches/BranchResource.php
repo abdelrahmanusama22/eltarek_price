@@ -22,6 +22,26 @@ class BranchResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
+    public static function getNavigationGroup(): string|\UnitEnum|null
+    {
+        return __('admin.nav_groups.administration');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('admin.nav.branches');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin.nav.branch');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin.nav.branches');
+    }
+
     public static function canViewAny(): bool
     {
         return auth()->user()?->can('ViewAny:Branch') ?? false;

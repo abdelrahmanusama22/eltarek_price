@@ -1,5 +1,7 @@
+@php
+    $isRtl = app()->getLocale() === 'ar';
+@endphp
 <div
-    dir="rtl"
     x-data="cashbackCalculator({
         vehicles: {{ Js::from($vehicles) }},
         quickTenures: {{ Js::from($quickTenures) }},
@@ -8,6 +10,7 @@
         initialCarId: {{ Js::from($selectedCarId) }},
         initialCarPrice: {{ Js::from($initialCarPrice) }},
         initialVehicleLabel: {{ Js::from($initialVehicleLabel) }},
+        i18n: {{ Js::from(__('sales.calculator')) }},
     })"
     class="space-y-6"
 >
@@ -19,11 +22,11 @@
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                     </svg>
-                    <span>Cashback &amp; Installment Engine</span>
+                    <span>{{ __('sales.calculator.badge') }}</span>
                 </div>
-                <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">حاسبة الكاش باك والأقساط</h1>
+                <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">{{ __('sales.calculator.title') }}</h1>
                 <p class="text-red-100 mt-1 text-sm sm:text-base">
-                    حساب فوري لقيمة الكاش باك، التمويل، سعر الفاتورة، والقسط الشهري بدقة مطابقة للنظام المالي.
+                    {{ __('sales.calculator.subtitle') }}
                 </p>
             </div>
 
@@ -36,7 +39,7 @@
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                     </svg>
-                    <span>مسح الكل (Clear)</span>
+                    <span>{{ __('sales.calculator.clear_all') }}</span>
                 </button>
             </div>
         </div>
@@ -55,9 +58,9 @@
                         <svg class="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                         </svg>
-                        <span>اختر سيارة من القائمة (اختياري)</span>
+                        <span>{{ __('sales.calculator.vehicle_selector') }}</span>
                     </label>
-                    <span class="text-xs text-gray-400">Vehicle Prefill</span>
+                    <span class="text-xs text-gray-400">{{ __('sales.calculator.vehicle_prefill') }}</span>
                 </div>
 
                 <div class="relative" @click.outside="dropdownOpen = false">
@@ -67,7 +70,7 @@
                             x-model="vehicleSearch"
                             @focus="dropdownOpen = true"
                             @input="dropdownOpen = true"
-                            placeholder="ابحث بالماركة أو الموديل أو كود البيع..."
+                            placeholder="{{ __('sales.calculator.vehicle_search_ph') }}"
                             class="w-full rounded-xl border border-gray-300 bg-gray-50/50 px-4 py-3 text-sm text-gray-900 focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                         />
                         <button
@@ -75,8 +78,8 @@
                             x-show="vehicleSearch !== '' || selectedVehicle"
                             x-cloak
                             @click="clearVehicleSelection()"
-                            class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 p-1"
-                            title="إلغاء اختيار السيارة"
+                            class="absolute {{ $isRtl ? 'left-3' : 'right-3' }} top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 p-1"
+                            title="{{ __('sales.calculator.clear_vehicle') }}"
                         >
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -95,7 +98,7 @@
                             <button
                                 type="button"
                                 @click="selectVehicle(v)"
-                                class="w-full text-right px-4 py-3 hover:bg-red-50/70 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                                class="w-full {{ $isRtl ? 'text-right' : 'text-left' }} px-4 py-3 hover:bg-red-50/70 transition-colors flex items-center justify-between gap-3 cursor-pointer"
                             >
                                 <div class="min-w-0">
                                     <div class="text-sm font-semibold text-gray-900 truncate" x-text="v.sales_code || v.model"></div>
@@ -126,14 +129,14 @@
                                 @click="applyPrice(selectedVehicle.price)"
                                 class="px-2 py-0.5 rounded bg-white border border-red-200 hover:bg-primary hover:text-white transition-colors font-medium cursor-pointer"
                             >
-                                الإجمالي: <span dir="ltr" x-text="formatInt(selectedVehicle.price)"></span>
+                                {{ __('sales.calculator.total_label') }} <span dir="ltr" x-text="formatInt(selectedVehicle.price)"></span>
                             </button>
                             <button
                                 type="button"
                                 @click="applyPrice(selectedVehicle.official_price)"
                                 class="px-2 py-0.5 rounded bg-white border border-red-200 hover:bg-primary hover:text-white transition-colors font-medium cursor-pointer"
                             >
-                                الرسمي: <span dir="ltr" x-text="formatInt(selectedVehicle.official_price)"></span>
+                                {{ __('sales.calculator.official_label') }} <span dir="ltr" x-text="formatInt(selectedVehicle.official_price)"></span>
                             </button>
                         </div>
                     </template>
@@ -143,15 +146,15 @@
             <!-- 2. Vehicle Price & Down Payment -->
             <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-6 space-y-5">
                 <div class="flex items-center justify-between border-b border-gray-100 pb-3">
-                    <h2 class="text-base font-bold text-gray-900">بيانات السيارة والمقدم</h2>
-                    <span class="text-xs font-medium text-gray-400">Price &amp; Down Payment</span>
+                    <h2 class="text-base font-bold text-gray-900">{{ __('sales.calculator.price_dp_section') }}</h2>
+                    <span class="text-xs font-medium text-gray-400">{{ __('sales.calculator.price_dp_sub') }}</span>
                 </div>
 
                 <!-- Car Price (TextBox1) -->
                 <div>
                     <label for="cb-car-price" class="flex items-center justify-between text-sm font-semibold text-gray-700 mb-1.5">
-                        <span>ثمن السيارة <span class="text-primary">*</span></span>
-                        <span class="text-xs font-normal text-gray-400">Car Price (EGP)</span>
+                        <span>{{ __('sales.calculator.car_price') }} <span class="text-primary">*</span></span>
+                        <span class="text-xs font-normal text-gray-400">{{ __('sales.calculator.car_price_sub') }}</span>
                     </label>
                     <div class="relative">
                         <input
@@ -173,8 +176,8 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label for="cb-dp-pct" class="flex items-center justify-between text-sm font-semibold text-gray-700 mb-1.5">
-                            <span>نسبة المقدم</span>
-                            <span class="text-xs font-normal text-gray-400">Down Payment %</span>
+                            <span>{{ __('sales.calculator.dp_percent') }}</span>
+                            <span class="text-xs font-normal text-gray-400">%</span>
                         </label>
                         <div class="relative">
                             <input
@@ -194,8 +197,8 @@
 
                     <div>
                         <label for="cb-dp-val" class="flex items-center justify-between text-sm font-semibold text-gray-700 mb-1.5">
-                            <span>قيمة المقدم</span>
-                            <span class="text-xs font-normal text-gray-400">Down Payment (EGP)</span>
+                            <span>{{ __('sales.calculator.dp_value') }}</span>
+                            <span class="text-xs font-normal text-gray-400">{{ __('sales.calculator.dp_value_sub') }}</span>
                         </label>
                         <div class="relative">
                             <input
@@ -221,10 +224,10 @@
                     class="rounded-xl bg-amber-50/90 border border-amber-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs"
                 >
                     <div class="text-amber-900">
-                        <span class="font-bold">إجمالي المقدم المستحق (شامل المصاريف):</span>
+                        <span class="font-bold">{{ __('sales.calculator.effective_dp_title') }}</span>
                         <span class="block text-[11px] text-amber-800/90 mt-0.5">
-                            المقدم الأساسي (<span dir="ltr" class="font-semibold" x-text="formatInt(result.base_down_payment_value)"></span>)
-                            + المصاريف (<span dir="ltr" class="font-semibold" x-text="formatInt(result.total_fees)"></span>)
+                            {{ __('sales.calculator.base_dp_label') }} (<span dir="ltr" class="font-semibold" x-text="formatInt(result.base_down_payment_value)"></span>)
+                            + {{ __('sales.calculator.fees_label') }} (<span dir="ltr" class="font-semibold" x-text="formatInt(result.total_fees)"></span>)
                         </span>
                     </div>
                     <div class="shrink-0 text-left" dir="ltr">
@@ -240,16 +243,16 @@
             <!-- 3. Cashback & Fees -->
             <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-6 space-y-5">
                 <div class="flex items-center justify-between border-b border-gray-100 pb-3">
-                    <h2 class="text-base font-bold text-gray-900">الكاش باك والمصاريف</h2>
-                    <span class="text-xs font-medium text-gray-400">Cashback &amp; Fees</span>
+                    <h2 class="text-base font-bold text-gray-900">{{ __('sales.calculator.cashback_fees_section') }}</h2>
+                    <span class="text-xs font-medium text-gray-400">% / EGP</span>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <!-- Cashback % (TextBox4) -->
                     <div>
                         <label for="cb-cashback-pct" class="block text-sm font-semibold text-gray-700 mb-1.5">
-                            نسبة الكاش باك
-                            <span class="block text-[11px] font-normal text-gray-400">Cashback %</span>
+                            {{ __('sales.calculator.cashback_pct') }}
+                            <span class="block text-[11px] font-normal text-gray-400">%</span>
                         </label>
                         <div class="relative">
                             <input
@@ -269,8 +272,8 @@
                     <!-- Admin Fees % (TextBox12) -->
                     <div>
                         <label for="cb-admin-pct" class="block text-sm font-semibold text-gray-700 mb-1.5">
-                            نسبة المصاريف الإدارية
-                            <span class="block text-[11px] font-normal text-gray-400">Admin Fees %</span>
+                            {{ __('sales.calculator.admin_fees_pct') }}
+                            <span class="block text-[11px] font-normal text-gray-400">%</span>
                         </label>
                         <div class="relative">
                             <input
@@ -290,8 +293,8 @@
                     <!-- Code Fees (TextBox13) -->
                     <div>
                         <label for="cb-code-fees" class="block text-sm font-semibold text-gray-700 mb-1.5">
-                            مصاريف الكود
-                            <span class="block text-[11px] font-normal text-gray-400">Code Fees (EGP)</span>
+                            {{ __('sales.calculator.code_fees') }}
+                            <span class="block text-[11px] font-normal text-gray-400">{{ __('sales.calculator.code_fees_sub') }}</span>
                         </label>
                         <div class="relative">
                             <input
@@ -313,16 +316,16 @@
             <!-- 4. Bank Installment Plan -->
             <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-6 space-y-5">
                 <div class="flex items-center justify-between border-b border-gray-100 pb-3">
-                    <h2 class="text-base font-bold text-gray-900">بيانات التقسيط البنكي</h2>
-                    <span class="text-xs font-medium text-gray-400">Flat-Rate Bank Plan</span>
+                    <h2 class="text-base font-bold text-gray-900">{{ __('sales.calculator.bank_plan_section') }}</h2>
+                    <span class="text-xs font-medium text-gray-400">{{ __('sales.calculator.bank_plan_sub') }}</span>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <!-- Bank Interest Rate (TextBox8) -->
                     <div>
                         <label for="cb-bank-rate" class="flex items-center justify-between text-sm font-semibold text-gray-700 mb-1.5">
-                            <span>فائدة البنك السنوية</span>
-                            <span class="text-xs font-normal text-gray-400">Annual Flat Rate %</span>
+                            <span>{{ __('sales.calculator.bank_rate') }}</span>
+                            <span class="text-xs font-normal text-gray-400">{{ __('sales.calculator.bank_rate_sub') }}</span>
                         </label>
                         <div class="relative">
                             <input
@@ -342,8 +345,8 @@
                     <!-- Installment Months (TextBox9) -->
                     <div>
                         <label for="cb-months" class="flex items-center justify-between text-sm font-semibold text-gray-700 mb-1.5">
-                            <span>عدد الأقساط (شهر)</span>
-                            <span class="text-xs font-normal text-gray-400">Months</span>
+                            <span>{{ __('sales.calculator.months') }}</span>
+                            <span class="text-xs font-normal text-gray-400">{{ __('sales.calculator.months_sub') }}</span>
                         </label>
                         <input
                             id="cb-months"
@@ -360,7 +363,7 @@
 
                 <!-- Quick-pick installment months -->
                 <div class="flex flex-wrap items-center gap-2 pt-1">
-                    <span class="text-xs font-semibold text-gray-500 ml-1">اختيار سريع للمدة:</span>
+                    <span class="text-xs font-semibold text-gray-500 {{ $isRtl ? 'ml-1' : 'mr-1' }}">{{ __('sales.calculator.quick_tenure') }}</span>
                     <template x-for="m in quickTenures" :key="m">
                         <button
                             type="button"
@@ -370,8 +373,8 @@
                                 : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-red-50 hover:text-primary hover:border-red-200'"
                             class="px-3.5 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer tabular-nums"
                         >
-                            <span x-text="m"></span> شهر
-                            <span class="opacity-75 font-normal" x-text="'(' + (m / 12) + 'س)'"></span>
+                            <span x-text="m"></span> {{ __('sales.calculator.month_unit') }}
+                            <span class="opacity-75 font-normal" x-text="'(' + (m / 12) + i18n.year_short + ')'"></span>
                         </button>
                     </template>
                 </div>
@@ -384,9 +387,9 @@
                 <div class="px-6 py-4 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
                     <h2 class="text-base font-bold text-gray-900 flex items-center gap-2">
                         <span class="w-2.5 h-2.5 rounded-full" :class="result.has_result ? 'bg-green-500' : 'bg-gray-300'"></span>
-                        <span>نتائج الحسبة الفورية</span>
+                        <span>{{ __('sales.calculator.live_results') }}</span>
                     </h2>
-                    <span class="text-xs font-medium text-gray-400">Live Results</span>
+                    <span class="text-xs font-medium text-gray-400">{{ __('sales.calculator.live_results_sub') }}</span>
                 </div>
 
                 <div class="p-5 sm:p-6 space-y-4">
@@ -399,8 +402,8 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                                 </svg>
                             </div>
-                            <p class="text-sm font-semibold text-gray-800">أدخل ثمن السيارة لبدء الحساب</p>
-                            <p class="text-xs text-gray-500">يمكنك أيضاً اختيار سيارة من القائمة أعلاه لتعبئة السعر تلقائياً.</p>
+                            <p class="text-sm font-semibold text-gray-800">{{ __('sales.calculator.empty_title') }}</p>
+                            <p class="text-xs text-gray-500">{{ __('sales.calculator.empty_subtitle') }}</p>
                         </div>
                     </template>
 
@@ -412,8 +415,8 @@
                                 <!-- Cashback Value (TextBox5) -->
                                 <div class="rounded-xl bg-red-50/80 border border-red-200 p-4">
                                     <div class="flex items-center justify-between text-xs font-semibold text-red-700 mb-1">
-                                        <span>قيمة الكاش باك</span>
-                                        <span class="opacity-70">Cashback</span>
+                                        <span>{{ __('sales.calculator.cashback_value') }}</span>
+                                        <span class="opacity-70">{{ __('sales.calculator.cashback_short') }}</span>
                                     </div>
                                     <div class="text-2xl font-black text-primary tabular-nums" dir="ltr">
                                         <span x-text="formatInt(result.cashback_value)"></span>
@@ -424,8 +427,8 @@
                                 <!-- Car Invoice Price (TextBox7) -->
                                 <div class="rounded-xl bg-gray-900 border border-gray-800 p-4 text-white">
                                     <div class="flex items-center justify-between text-xs font-semibold text-gray-300 mb-1">
-                                        <span>سعر السيارة في الفاتورة</span>
-                                        <span class="opacity-70">Invoice</span>
+                                        <span>{{ __('sales.calculator.invoice_price') }}</span>
+                                        <span class="opacity-70">{{ __('sales.calculator.invoice_short') }}</span>
                                     </div>
                                     <div class="text-2xl font-black text-white tabular-nums" dir="ltr">
                                         <span x-text="formatInt(result.invoice_price)"></span>
@@ -444,17 +447,17 @@
                                 <div class="flex items-center justify-between">
                                     <div>
                                         <div class="text-xs font-bold" :class="result.monthly_installment !== null ? 'text-emerald-800' : 'text-gray-500'">
-                                            القسط الشهري (Monthly Installment)
+                                            {{ __('sales.calculator.monthly_installment') }}
                                         </div>
                                         <template x-if="result.monthly_installment !== null">
                                             <div class="text-[11px] text-emerald-700 mt-0.5">
-                                                لمدة <span class="font-bold" x-text="parsedMonths"></span> شهر
-                                                بفائدة سنوية <span class="font-bold" dir="ltr" x-text="parsedBankInterest + '%'"></span>
+                                                {{ __('sales.calculator.for_months') }} <span class="font-bold" x-text="parsedMonths"></span> {{ __('sales.calculator.months_word') }}
+                                                {{ __('sales.calculator.at_annual_rate') }} <span class="font-bold" dir="ltr" x-text="parsedBankInterest + '%'"></span>
                                             </div>
                                         </template>
                                         <template x-if="result.monthly_installment === null">
                                             <div class="text-[11px] text-gray-400 mt-0.5">
-                                                أدخل فائدة البنك وعدد الأقساط لعرض القسط الشهري
+                                                {{ __('sales.calculator.enter_rate_months') }}
                                             </div>
                                         </template>
                                     </div>
@@ -476,35 +479,35 @@
                             <dl class="divide-y divide-gray-100 text-sm border-t border-gray-100 pt-2">
                                 <div class="py-2.5 flex items-center justify-between gap-2">
                                     <dt class="text-gray-700 font-semibold">
-                                        <span x-text="result.total_fees > 0 ? 'إجمالي المقدم (شامل المصاريف)' : 'قيمة المقدم'"></span>
+                                        <span x-text="result.total_fees > 0 ? i18n.total_dp_with_fees : i18n.dp_value"></span>
                                         <span class="text-xs font-normal text-gray-400" x-text="'(' + formatPercentDisplay(result.down_payment_percent) + '%)'"></span>
                                     </dt>
                                     <dd class="font-extrabold text-gray-900 tabular-nums" dir="ltr" x-text="formatInt(result.down_payment_value) + ' EGP'"></dd>
                                 </div>
 
                                 <div class="py-2.5 flex items-center justify-between gap-2">
-                                    <dt class="text-gray-600 font-medium">قيمة التمويل <span class="text-xs text-gray-400">(Finance Amount)</span></dt>
+                                    <dt class="text-gray-600 font-medium">{{ __('sales.calculator.finance_amount') }}</dt>
                                     <dd class="font-bold text-gray-900 tabular-nums" dir="ltr" x-text="formatInt(result.finance_amount) + ' EGP'"></dd>
                                 </div>
 
                                 <div class="py-2.5 flex items-center justify-between gap-2">
                                     <dt class="text-gray-600 font-medium">
-                                        صافي المتبقي بعد المصاريف
-                                        <span class="inline-block text-[10px] font-bold bg-red-50 text-red-700 border border-red-100 px-1.5 py-0.5 rounded mr-1">وعاء الكاش باك</span>
+                                        {{ __('sales.calculator.net_after_fees') }}
+                                        <span class="inline-block text-[10px] font-bold bg-red-50 text-red-700 border border-red-100 px-1.5 py-0.5 rounded {{ $isRtl ? 'mr-1' : 'ml-1' }}">{{ __('sales.calculator.cashback_base_badge') }}</span>
                                     </dt>
                                     <dd class="font-bold text-red-600 tabular-nums" dir="ltr" x-text="formatInt(result.net_after_fees) + ' EGP'"></dd>
                                 </div>
 
                                 <div class="py-2.5 flex items-center justify-between gap-2">
-                                    <dt class="text-gray-500">المتبقي الأساسي <span class="text-xs text-gray-400">(ثمن السيارة − المقدم)</span></dt>
+                                    <dt class="text-gray-500">{{ __('sales.calculator.base_remaining') }} <span class="text-xs text-gray-400">{{ __('sales.calculator.base_remaining_sub') }}</span></dt>
                                     <dd class="font-semibold text-gray-700 tabular-nums" dir="ltr" x-text="formatInt(result.base_remaining) + ' EGP'"></dd>
                                 </div>
 
                                 <template x-if="result.total_fees > 0">
                                     <div class="py-2.5 flex items-center justify-between gap-2">
                                         <dt class="text-gray-500">
-                                            إجمالي المصاريف
-                                            <span class="text-xs text-gray-400" x-text="'(إدارية ' + formatInt(result.admin_fee_amount) + ' + كود ' + formatInt(result.code_fees) + ')'"></span>
+                                            {{ __('sales.calculator.total_fees') }}
+                                            <span class="text-xs text-gray-400" x-text="'(' + i18n.admin_short + ' ' + formatInt(result.admin_fee_amount) + ' + ' + i18n.code_short + ' ' + formatInt(result.code_fees) + ')'"></span>
                                         </dt>
                                         <dd class="font-semibold text-gray-700 tabular-nums" dir="ltr" x-text="formatInt(result.total_fees) + ' EGP'"></dd>
                                     </div>
@@ -512,14 +515,14 @@
 
                                 <template x-if="result.total_interest !== null">
                                     <div class="py-2.5 flex items-center justify-between gap-2">
-                                        <dt class="text-gray-500">إجمالي الفوائد البنكية</dt>
+                                        <dt class="text-gray-500">{{ __('sales.calculator.total_interest') }}</dt>
                                         <dd class="font-semibold text-gray-700 tabular-nums" dir="ltr" x-text="formatInt(result.total_interest) + ' EGP'"></dd>
                                     </div>
                                 </template>
 
                                 <template x-if="result.total_with_interest !== null">
                                     <div class="py-2.5 flex items-center justify-between gap-2">
-                                        <dt class="text-gray-500">إجمالي المبلغ بالفوائد</dt>
+                                        <dt class="text-gray-500">{{ __('sales.calculator.total_with_interest') }}</dt>
                                         <dd class="font-semibold text-gray-900 tabular-nums" dir="ltr" x-text="formatInt(result.total_with_interest) + ' EGP'"></dd>
                                     </div>
                                 </template>
@@ -530,8 +533,7 @@
                                 <!-- Customer Phone Input -->
                                 <div>
                                     <label for="cb-customer-phone" class="flex items-center justify-between text-xs font-bold text-gray-700 mb-1.5">
-                                        <span>رقم واتساب العميل</span>
-                                        <span class="font-normal text-gray-400">Customer WhatsApp Phone</span>
+                                        <span>{{ __('sales.calculator.customer_phone') }}</span>
                                     </label>
                                     <div class="relative">
                                         <input
@@ -543,7 +545,7 @@
                                             x-model="customerPhoneInput"
                                             @input="phoneError = ''"
                                             @keydown.enter.prevent="sendOnWhatsApp()"
-                                            placeholder="010XXXXXXXX أو +2010XXXXXXXX"
+                                            placeholder="{{ __('sales.calculator.phone_ph') }}"
                                             :class="phoneError
                                                 ? 'border-red-400 bg-red-50/40 focus:border-red-500 focus:ring-red-200'
                                                 : 'border-gray-300 bg-gray-50/50 focus:bg-white focus:border-green-600 focus:ring-green-600/20'"
@@ -570,7 +572,7 @@
 
                                     <!-- Helper / Normalized Target Preview -->
                                     <div x-show="phoneError === ''" class="mt-1 flex items-center justify-between gap-2 text-[11px] text-gray-400">
-                                        <span>مثال مصري: <span dir="ltr" class="font-mono">010XXXXXXXX</span> أو دولي بمفتاح الدولة</span>
+                                        <span>{{ __('sales.calculator.phone_hint_prefix') }} <span dir="ltr" class="font-mono">010XXXXXXXX</span> {{ __('sales.calculator.phone_hint_suffix') }}</span>
                                         <template x-if="normalizedPhonePreview">
                                             <span dir="ltr" class="font-mono font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded" x-text="'+' + normalizedPhonePreview"></span>
                                         </template>
@@ -587,7 +589,7 @@
                                         <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                             <path d="M12.031 2C6.51 2 2.02 6.486 2.02 12c0 1.763.46 3.485 1.335 5.003L2 22l5.127-1.343A9.96 9.96 0 0012.031 22c5.52 0 10.01-4.486 10.01-10S17.551 2 12.031 2zm5.847 14.122c-.245.69-1.43 1.318-1.976 1.402-.505.076-1.147.108-1.851-.116-.427-.136-.974-.317-1.676-.62-2.948-1.272-4.872-4.236-5.02-4.432-.147-.196-1.198-1.594-1.198-3.042 0-1.448.758-2.16 1.028-2.455.27-.295.588-.368.785-.368.196 0 .392.002.564.01.181.009.424-.069.663.505.245.59.834 2.036.908 2.184.073.147.122.319.024.515-.098.196-.147.319-.294.49-.147.172-.31.384-.442.515-.147.147-.3.307-.129.602.172.295.764 1.26 1.64 2.04 1.126 1.003 2.075 1.314 2.37 1.461.294.147.466.123.638-.074.172-.196.736-.859.932-1.154.196-.294.392-.245.662-.147.27.098 1.718.81 2.012.957.295.147.491.221.564.344.074.122.074.712-.172 1.401z" />
                                         </svg>
-                                        <span>إرسال واتساب</span>
+                                        <span>{{ __('sales.calculator.send_whatsapp') }}</span>
                                     </button>
 
                                     <button
@@ -608,7 +610,7 @@
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                                             </svg>
                                         </template>
-                                        <span x-text="copied ? 'تم النسخ بنجاح!' : 'نسخ عرض واتساب'"></span>
+                                        <span x-text="copied ? i18n.copied_success : i18n.copy_quote"></span>
                                     </button>
                                 </div>
 
@@ -616,13 +618,14 @@
                                     type="button"
                                     @click="showQuotePreview = !showQuotePreview"
                                     class="w-full text-center text-xs font-medium text-gray-500 hover:text-primary transition-colors cursor-pointer py-1"
-                                    x-text="showQuotePreview ? 'إخفاء معاينة رسالة واتساب' : 'معاينة رسالة واتساب'"
+                                    x-text="showQuotePreview ? i18n.preview_hide : i18n.preview_show"
                                 ></button>
 
                                 <div
                                     x-show="showQuotePreview"
                                     x-cloak
                                     x-transition
+                                    dir="rtl"
                                     class="rounded-xl bg-gray-50 border border-gray-200 p-3.5 text-xs text-gray-700 whitespace-pre-line leading-relaxed font-mono"
                                     x-text="buildWhatsAppMessage()"
                                 ></div>
@@ -641,6 +644,7 @@
             quickTenures: config.quickTenures || [12, 24, 36, 48, 60],
             defaults: config.defaults || {},
             whatsAppConfig: config.whatsAppConfig || {},
+            i18n: config.i18n || {},
 
             // Vehicle search state
             vehicleSearch: '',
@@ -935,7 +939,7 @@
                     return {
                         valid: false,
                         phone: '',
-                        error: 'يرجى إدخال رقم هاتف العميل أولاً (مثال: 01012345678).',
+                        error: this.i18n.phone_err_empty || 'Please enter the customer phone number first (e.g., 01012345678).',
                     };
                 }
 
@@ -944,7 +948,7 @@
                     return {
                         valid: false,
                         phone: '',
-                        error: 'رقم الهاتف يحتوي على حروف أو رموز غير صالحة.',
+                        error: this.i18n.phone_err_chars || 'Phone number contains invalid letters or symbols.',
                     };
                 }
 
@@ -969,7 +973,7 @@
                         return {
                             valid: false,
                             phone: '',
-                            error: 'الرقم المحلي المصري يجب أن يتكون من 11 رقماً يبدأ بـ 0 (مثال: 01012345678).',
+                            error: this.i18n.phone_err_egypt || 'Egyptian local numbers must be 11 digits starting with 0 (e.g., 01012345678).',
                         };
                     }
                 }
@@ -979,7 +983,7 @@
                     return {
                         valid: false,
                         phone: '',
-                        error: 'رقم الهاتف غير مكتمل أو غير صالح. يرجى التأكد من الرقم ومفتاح الدولة.',
+                        error: this.i18n.phone_err_invalid || 'Phone number is incomplete or invalid. Please check the number and country code.',
                     };
                 }
 

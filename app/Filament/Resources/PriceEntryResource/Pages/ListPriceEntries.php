@@ -23,28 +23,28 @@ class ListPriceEntries extends ListRecords
         return [
             Actions\CreateAction::make(),
             Actions\Action::make('custom_export')
-                ->label('Export Dynamic Price List')
+                ->label(__('admin.price_entry.export_dynamic_list'))
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('success')
                 ->action(function () {
                     return Excel::download(new \App\Exports\DynamicPriceListExport(), 'price_list_'.now()->format('Y-m-d').'.xlsx');
                 }),
             Actions\Action::make('export_global_history')
-                ->label('Export Price History')
+                ->label(__('admin.price_entry.export_price_history'))
                 ->icon('heroicon-m-document-arrow-down')
                 ->color('gray')
-                ->modalHeading('Export Price History')
-                ->modalDescription('Exports all price changes for the vehicles you manage within the selected dates.')
-                ->modalSubmitActionLabel('Export')
+                ->modalHeading(__('admin.price_entry.export_price_history'))
+                ->modalDescription(__('admin.price_entry.export_history_desc'))
+                ->modalSubmitActionLabel(__('admin.price_entry.export_btn'))
                 ->form([
                     \Filament\Forms\Components\DatePicker::make('start_date')
-                        ->label('From Date')
+                        ->label(__('admin.price_entry.from_date'))
                         ->default(now()->toDateString())
                         ->maxDate(now())
                         ->required()
                         ->live(),
                     \Filament\Forms\Components\DatePicker::make('end_date')
-                        ->label('To Date')
+                        ->label(__('admin.price_entry.to_date'))
                         ->default(now()->toDateString())
                         ->maxDate(now())
                         ->required()
@@ -58,7 +58,7 @@ class ListPriceEntries extends ListRecords
                 }),
 
             Actions\Action::make('manage_bulk_offers')
-                ->label('Manage Bulk Offers')
+                ->label(__('admin.nav.bulk_offers'))
                 ->icon('heroicon-m-ticket')
                 ->color('info')
                 ->visible(fn (): bool => auth()->user()?->hasRole('super_admin') || (bool) auth()->user()?->can('ViewAny:BulkOffer'))
@@ -69,8 +69,8 @@ class ListPriceEntries extends ListRecords
     public function getTabs(): array
     {
         return [
-            'all' => Tab::make('All'),
-            'requires_review' => Tab::make('Requires Review')
+            'all' => Tab::make(__('admin.price_entry.tab_all')),
+            'requires_review' => Tab::make(__('admin.price_entry.tab_requires_review'))
                 ->modifyQueryUsing(fn (Builder $query): Builder => PriceEntryResource::applyConflictConstraint($query, true)),
         ];
     }

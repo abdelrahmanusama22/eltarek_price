@@ -32,7 +32,7 @@ class Register extends Component
             $seconds = RateLimiter::availableIn($throttleKey);
 
             throw ValidationException::withMessages([
-                'email' => "Too many registration attempts. Please try again in {$seconds} seconds.",
+                'email' => __('sales.auth.too_many_reg', ['seconds' => $seconds]),
             ]);
         }
 

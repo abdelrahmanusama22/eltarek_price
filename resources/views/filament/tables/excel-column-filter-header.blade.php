@@ -15,9 +15,9 @@
 
     $ternaryItems = $type === 'ternary'
         ? [
-            ['value' => '', 'label' => (string) ($config['placeholder'] ?? 'All Entries')],
-            ['value' => '1', 'label' => (string) ($config['trueLabel'] ?? 'Yes')],
-            ['value' => '0', 'label' => (string) ($config['falseLabel'] ?? 'No')],
+            ['value' => '', 'label' => (string) ($config['placeholder'] ?? __('admin.excel_filter.all_entries'))],
+            ['value' => '1', 'label' => (string) ($config['trueLabel'] ?? __('admin.excel_filter.yes'))],
+            ['value' => '0', 'label' => (string) ($config['falseLabel'] ?? __('admin.excel_filter.no'))],
         ]
         : [];
 @endphp
@@ -117,10 +117,13 @@
             const estimatedHeight = this.type === 'multi-select' ? 360 : 230;
             const viewportWidth = window.innerWidth;
             const viewportHeight = window.innerHeight;
+            const isRtl = document.documentElement.dir === 'rtl';
 
-            let left = rect.left;
-            if (left + popoverWidth > viewportWidth - 12) {
+            let left = isRtl ? (rect.right - popoverWidth) : rect.left;
+            if (!isRtl && left + popoverWidth > viewportWidth - 12) {
                 left = Math.max(12, rect.right - popoverWidth);
+            } else if (isRtl && left < 12) {
+                left = Math.min(rect.left, viewportWidth - popoverWidth - 12);
             }
             left = Math.max(12, Math.min(left, viewportWidth - popoverWidth - 12));
 
@@ -215,9 +218,9 @@
         @click.stop.prevent="toggle()"
         @keydown.enter.stop.prevent="toggle()"
         @keydown.space.stop.prevent="toggle()"
-        aria-label="Filter {{ $title }}"
+        aria-label="{{ __('admin.excel_filter.filter_aria', ['title' => $title]) }}"
         :aria-expanded="open ? 'true' : 'false'"
-        title="Filter {{ $title }}"
+        title="{{ __('admin.excel_filter.filter_aria', ['title' => $title]) }}"
         data-excel-filter-trigger="{{ $filterName }}"
     >
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="width: 0.85rem; height: 0.85rem;">
@@ -242,13 +245,13 @@
             class="excel-col-filter-popover {{ $isWide ? 'is-wide' : '' }}"
             :style="`top: ${posTop}px; left: ${posLeft}px;`"
             role="dialog"
-            :aria-label="`Filter ${title}`"
+            aria-label="{{ __('admin.excel_filter.filter_aria', ['title' => $title]) }}"
             data-excel-filter-popover="{{ $filterName }}"
             data-excel-filter-mode="{{ $type }}"
             style="display: none;"
         >
             <div class="excel-col-filter-popover-head">
-                <span class="excel-col-filter-popover-title">Filter: {{ $title }}</span>
+                <span class="excel-col-filter-popover-title">{{ __('admin.excel_filter.filter_prefix') }} {{ $title }}</span>
                 <button
                     type="button"
                     x-show="isActive"
@@ -256,7 +259,7 @@
                     class="excel-col-filter-link"
                     style="display: none;"
                 >
-                    Clear
+                    {{ __('admin.excel_filter.clear') }}
                 </button>
             </div>
 
@@ -266,15 +269,15 @@
                         type="text"
                         x-ref="focusInput"
                         x-model="search"
-                        placeholder="Search {{ $title }}..."
+                        placeholder="{{ __('admin.excel_filter.search_placeholder', ['title' => $title]) }}"
                         class="excel-col-filter-input"
                     />
 
                     <div class="excel-col-filter-quick-row">
-                        <span x-text="`${selected.length} selected (${filteredOptions.length}/${options.length})`"></span>
+                        <span x-text="`${selected.length} ${@js(__('admin.excel_filter.selected_word'))} (${filteredOptions.length}/${options.length})`"></span>
                         <div style="display: inline-flex; gap: 0.625rem;">
-                            <button type="button" @click.prevent="selectAllFiltered()" class="excel-col-filter-link">Select all</button>
-                            <button type="button" @click.prevent="clearSelection()" class="excel-col-filter-link">None</button>
+                            <button type="button" @click.prevent="selectAllFiltered()" class="excel-col-filter-link">{{ __('admin.excel_filter.select_all') }}</button>
+                            <button type="button" @click.prevent="clearSelection()" class="excel-col-filter-link">{{ __('admin.excel_filter.none') }}</button>
                         </div>
                     </div>
 
@@ -291,14 +294,14 @@
                             </label>
                         </template>
                         <div x-show="filteredOptions.length === 0" class="excel-col-filter-empty" style="display: none;">
-                            No matching values.
+                            {{ __('admin.excel_filter.no_matches') }}
                         </div>
                     </div>
                 </div>
 
                 <div class="excel-col-filter-foot">
-                    <button type="button" @click.prevent="close()" class="excel-col-filter-btn excel-col-filter-btn-secondary">Cancel</button>
-                    <button type="button" @click.prevent="apply()" class="excel-col-filter-btn excel-col-filter-btn-primary">Apply</button>
+                    <button type="button" @click.prevent="close()" class="excel-col-filter-btn excel-col-filter-btn-secondary">{{ __('admin.excel_filter.cancel') }}</button>
+                    <button type="button" @click.prevent="apply()" class="excel-col-filter-btn excel-col-filter-btn-primary">{{ __('admin.excel_filter.apply') }}</button>
                 </div>
             @elseif ($type === 'ternary')
                 <div class="excel-col-filter-body">
@@ -306,7 +309,7 @@
                         type="text"
                         x-ref="focusInput"
                         x-model="search"
-                        placeholder="Search {{ $title }}..."
+                        placeholder="{{ __('admin.excel_filter.search_placeholder', ['title' => $title]) }}"
                         class="excel-col-filter-input"
                     />
 
@@ -332,7 +335,7 @@
                             </button>
                         </template>
                         <div x-show="filteredTernaryItems.length === 0" class="excel-col-filter-empty" style="display: none;">
-                            No matching values.
+                            {{ __('admin.excel_filter.no_matches') }}
                         </div>
                     </div>
                 </div>

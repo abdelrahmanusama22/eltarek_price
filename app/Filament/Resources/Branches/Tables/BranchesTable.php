@@ -15,12 +15,15 @@ class BranchesTable
         return $table
             ->columns([
                 TextColumn::make('name')
+                    ->label(__('admin.branch.name'))
                     ->searchable(),
                 TextColumn::make('created_at')
+                    ->label(__('admin.common.created_at'))
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')
+                    ->label(__('admin.common.updated_at'))
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),

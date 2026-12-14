@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Http\Middleware\SetAdminLocale;
 use Filament\Http\Middleware\Authenticate;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -55,6 +56,7 @@ class AdminPanelProvider extends PanelProvider
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
+                SetAdminLocale::class,
                 AuthenticateSession::class,
                 ShareErrorsFromSession::class,
                 PreventRequestForgery::class,
@@ -72,23 +74,81 @@ class AdminPanelProvider extends PanelProvider
                 Js::make('drag-to-scroll', public_path('js/filament-drag-scroll.js')),
                 Css::make('custom-scrollbar', public_path('css/custom-scrollbar.css')),
             ])
-            // Topbar quick access: "Manage Bulk Offers" and "Live Sales Portal Preview"
+            // Typography: Cairo (Arabic) + Inter (English) across Admin panel & login
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): string => Blade::render(<<<'BLADE'
+                    <link rel="preconnect" href="https://fonts.googleapis.com">
+                    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+                    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+                    <style>
+                        html[lang="ar"], html[lang="ar"] body {
+                            font-family: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif;
+                        }
+                    </style>
+                BLADE),
+            )
+            // Auth login screen language switcher
+            ->renderHook(
+                PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE,
+                fn (): string => Blade::render(<<<'BLADE'
+                    @php
+                        $isAr = app()->getLocale() === 'ar';
+                        $targetLocale = $isAr ? 'en' : 'ar';
+                    @endphp
+                    <div class="admin-locale-login-bar">
+                        <form method="POST" action="{{ route('admin.locale.switch') }}" class="admin-locale-form">
+                            @csrf
+                            <input type="hidden" name="locale" value="{{ $targetLocale }}">
+                            <button
+                                type="submit"
+                                data-admin-locale-switcher
+                                class="admin-locale-switcher inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                                title="{{ __('admin.locale.switch_tooltip') }}"
+                                aria-label="{{ __('admin.locale.switch_tooltip') }}"
+                            >
+                                <x-filament::icon icon="heroicon-m-language" class="admin-locale-switcher-icon" />
+                                <span class="admin-locale-switcher-label">{{ __('admin.locale.toggle_label') }}</span>
+                            </button>
+                        </form>
+                    </div>
+                BLADE),
+            )
+            // Topbar quick access: Language Switcher, "Manage Bulk Offers", and "Live Sales Portal Preview"
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn (): string => Blade::render('
-                    <div class="flex items-center gap-1">
+                fn (): string => Blade::render(<<<'BLADE'
+                    @php
+                        $isAr = app()->getLocale() === 'ar';
+                        $targetLocale = $isAr ? 'en' : 'ar';
+                    @endphp
+                    <div class="admin-topbar-actions">
+                        <form method="POST" action="{{ route('admin.locale.switch') }}" class="admin-locale-form">
+                            @csrf
+                            <input type="hidden" name="locale" value="{{ $targetLocale }}">
+                            <button
+                                type="submit"
+                                data-admin-locale-switcher
+                                class="admin-locale-switcher inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                                title="{{ __('admin.locale.switch_tooltip') }}"
+                                aria-label="{{ __('admin.locale.switch_tooltip') }}"
+                            >
+                                <x-filament::icon icon="heroicon-m-language" class="admin-locale-switcher-icon" />
+                                <span class="admin-locale-switcher-label">{{ __('admin.locale.toggle_label') }}</span>
+                            </button>
+                        </form>
                         <x-filament::icon-button
                             icon="heroicon-m-ticket"
                             icon-size="lg"
                             color="gray"
                             tag="a"
                             href="{{ \App\Filament\Resources\BulkOfferResource::getUrl() }}"
-                            label="Manage Bulk Offers"
-                            tooltip="Manage Bulk Offers"
+                            :label="__('admin.nav.bulk_offers')"
+                            :tooltip="__('admin.nav.bulk_offers')"
                         />
                         @livewire(\App\Livewire\SalesPortalPreviewModal::class)
                     </div>
-                '),
+                BLADE),
             );
     }
 }

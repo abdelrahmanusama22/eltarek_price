@@ -1,4 +1,4 @@
-<div dir="rtl" class="space-y-6">
+<div class="space-y-6">
     <!-- Header Banner -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
         <div class="bg-primary px-6 py-6 sm:px-8 sm:py-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -7,11 +7,11 @@
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                     </svg>
-                    <span>Sales Profile</span>
+                    <span>{{ __('sales.profile.badge') }}</span>
                 </div>
-                <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">الملف الشخصي</h1>
+                <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">{{ __('sales.profile.title') }}</h1>
                 <p class="text-red-100 mt-1 text-sm sm:text-base">
-                    عرض وتحديث بياناتك الشخصية في بوابة المبيعات.
+                    {{ __('sales.profile.subtitle') }}
                 </p>
             </div>
             <div class="self-start sm:self-center">
@@ -19,7 +19,7 @@
                     href="{{ route('sales.dashboard') }}"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm border border-white/25 transition-colors"
                 >
-                    <span>العودة للرئيسية</span>
+                    <span>{{ __('sales.profile.back_home') }}</span>
                 </a>
             </div>
         </div>
@@ -68,50 +68,50 @@
 
             <dl class="divide-y divide-gray-100 text-sm border-t border-gray-100 pt-2">
                 <div class="py-3 flex items-center justify-between gap-2">
-                    <dt class="text-gray-500">حالة الحساب</dt>
+                    <dt class="text-gray-500">{{ __('sales.profile.account_status') }}</dt>
                     <dd>
                         @if($salesUser->is_approved)
                             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                معتمد (Active)
+                                {{ __('sales.profile.status_active') }}
                             </span>
                         @else
                             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                                قيد المراجعة
+                                {{ __('sales.profile.status_pending') }}
                             </span>
                         @endif
                     </dd>
                 </div>
 
                 <div class="py-3 flex items-center justify-between gap-2">
-                    <dt class="text-gray-500">اسم المستخدم</dt>
+                    <dt class="text-gray-500">{{ __('sales.profile.username') }}</dt>
                     <dd class="font-semibold text-gray-900" dir="ltr">{{ $salesUser->username }}</dd>
                 </div>
 
                 <div class="py-3 flex items-center justify-between gap-2">
-                    <dt class="text-gray-500">الفرع</dt>
-                    <dd class="font-semibold text-gray-900">{{ $salesUser->branch?->name ?? 'غير محدد' }}</dd>
+                    <dt class="text-gray-500">{{ __('sales.profile.branch') }}</dt>
+                    <dd class="font-semibold text-gray-900">{{ $salesUser->branch?->name ?? __('sales.profile.unassigned') }}</dd>
                 </div>
 
                 <div class="py-3 flex items-center justify-between gap-2">
-                    <dt class="text-gray-500">رقم الهاتف</dt>
+                    <dt class="text-gray-500">{{ __('sales.profile.phone') }}</dt>
                     <dd class="font-semibold text-gray-900" dir="ltr">{{ $salesUser->phone ?: '—' }}</dd>
                 </div>
 
                 @if($salesUser->updated_at)
                 <div class="py-3 flex items-center justify-between gap-2">
-                    <dt class="text-gray-500">آخر تحديث</dt>
+                    <dt class="text-gray-500">{{ __('sales.profile.last_updated') }}</dt>
                     <dd class="text-xs font-medium text-gray-600">{{ $salesUser->updated_at->diffForHumans() }}</dd>
                 </div>
                 @endif
             </dl>
         </div>
 
-        <!-- Right Column: Edit Profile & Change Password -->
+        <!-- Edit Profile & Change Password -->
         <div class="lg:col-span-8 space-y-6">
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-8">
             <div class="border-b border-gray-100 pb-4 mb-6">
-                <h2 class="text-lg font-bold text-gray-900">تعديل بيانات الملف الشخصي</h2>
-                <p class="text-xs text-gray-500 mt-1">عند حفظ أي تعديل يتم إشعار إدارة النظام تلقائياً بالتغييرات.</p>
+                <h2 class="text-lg font-bold text-gray-900">{{ __('sales.profile.edit_title') }}</h2>
+                <p class="text-xs text-gray-500 mt-1">{{ __('sales.profile.edit_subtitle') }}</p>
             </div>
 
             <form wire:submit="save" class="space-y-5">
@@ -119,7 +119,7 @@
                     <!-- Full Name -->
                     <div>
                         <label for="profile-name" class="block text-sm font-semibold text-gray-700 mb-1.5">
-                            الاسم الكامل <span class="text-primary">*</span>
+                            {{ __('sales.profile.full_name') }} <span class="text-primary">*</span>
                         </label>
                         <input
                             id="profile-name"
@@ -136,7 +136,7 @@
                     <!-- Email -->
                     <div>
                         <label for="profile-email" class="block text-sm font-semibold text-gray-700 mb-1.5">
-                            البريد الإلكتروني <span class="text-primary">*</span>
+                            {{ __('sales.profile.email') }} <span class="text-primary">*</span>
                         </label>
                         <input
                             id="profile-email"
@@ -154,7 +154,7 @@
                     <!-- Username -->
                     <div>
                         <label for="profile-username" class="block text-sm font-semibold text-gray-700 mb-1.5">
-                            اسم المستخدم <span class="text-primary">*</span>
+                            {{ __('sales.profile.username') }} <span class="text-primary">*</span>
                         </label>
                         <input
                             id="profile-username"
@@ -172,7 +172,7 @@
                     <!-- Phone -->
                     <div>
                         <label for="profile-phone" class="block text-sm font-semibold text-gray-700 mb-1.5">
-                            رقم الهاتف
+                            {{ __('sales.profile.phone') }}
                         </label>
                         <input
                             id="profile-phone"
@@ -190,14 +190,14 @@
                     <!-- Branch -->
                     <div class="sm:col-span-2">
                         <label for="profile-branch" class="block text-sm font-semibold text-gray-700 mb-1.5">
-                            الفرع
+                            {{ __('sales.profile.branch') }}
                         </label>
                         <select
                             id="profile-branch"
                             wire:model.defer="branch_id"
                             class="w-full rounded-xl border @error('branch_id') border-red-400 bg-red-50/30 @else border-gray-300 @enderror px-4 py-3 text-sm font-medium text-gray-900 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                         >
-                            <option value="">— اختر الفرع —</option>
+                            <option value="">{{ __('sales.profile.select_branch') }}</option>
                             @foreach($branches as $branch)
                                 <option value="{{ $branch->id }}">{{ $branch->name }}</option>
                             @endforeach
@@ -221,7 +221,7 @@
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                         </svg>
-                        <span>حفظ التعديلات</span>
+                        <span>{{ __('sales.profile.save_btn') }}</span>
                     </button>
                 </div>
             </form>
@@ -231,8 +231,8 @@
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-8">
             <div class="border-b border-gray-100 pb-4 mb-6 flex items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-lg font-bold text-gray-900">تغيير كلمة المرور</h2>
-                    <p class="text-xs text-gray-500 mt-1">استخدم كلمة مرور قوية تتكون من 8 أحرف على الأقل وتحتوي على حروف وأرقام.</p>
+                    <h2 class="text-lg font-bold text-gray-900">{{ __('sales.profile.password_title') }}</h2>
+                    <p class="text-xs text-gray-500 mt-1">{{ __('sales.profile.password_subtitle') }}</p>
                 </div>
                 <span class="w-10 h-10 rounded-xl bg-red-50 text-primary flex items-center justify-center shrink-0">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -255,7 +255,7 @@
                     <!-- Current Password -->
                     <div class="sm:col-span-2">
                         <label for="profile-current-password" class="block text-sm font-semibold text-gray-700 mb-1.5">
-                            كلمة المرور الحالية <span class="text-primary">*</span>
+                            {{ __('sales.profile.current_password') }} <span class="text-primary">*</span>
                         </label>
                         <input
                             id="profile-current-password"
@@ -274,7 +274,7 @@
                     <!-- New Password -->
                     <div>
                         <label for="profile-new-password" class="block text-sm font-semibold text-gray-700 mb-1.5">
-                            كلمة المرور الجديدة <span class="text-primary">*</span>
+                            {{ __('sales.profile.new_password') }} <span class="text-primary">*</span>
                         </label>
                         <input
                             id="profile-new-password"
@@ -293,7 +293,7 @@
                     <!-- Confirm New Password -->
                     <div>
                         <label for="profile-new-password-confirmation" class="block text-sm font-semibold text-gray-700 mb-1.5">
-                            تأكيد كلمة المرور الجديدة <span class="text-primary">*</span>
+                            {{ __('sales.profile.confirm_new_password') }} <span class="text-primary">*</span>
                         </label>
                         <input
                             id="profile-new-password-confirmation"
@@ -320,7 +320,7 @@
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                         </svg>
-                        <span>تحديث كلمة المرور</span>
+                        <span>{{ __('sales.profile.update_password_btn') }}</span>
                     </button>
                 </div>
             </form>

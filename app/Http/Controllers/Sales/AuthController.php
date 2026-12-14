@@ -55,7 +55,7 @@ class AuthController extends Controller
             );
 
             throw ValidationException::withMessages([
-                'email' => "محاولات تسجيل دخول كثيرة، يرجى المحاولة مرة أخرى بعد {$seconds} ثانية.",
+                'email' => __('sales.auth.too_many_attempts', ['seconds' => $seconds]),
             ]);
         }
 
@@ -71,7 +71,7 @@ class AuthController extends Controller
                 return redirect()
                     ->route('sales.login')
                     ->withErrors([
-                        'email' => 'حسابك لا يزال قيد المراجعة في انتظار موافقة الإدارة.',
+                        'email' => __('sales.auth.pending_approval'),
                     ])
                     ->onlyInput('email');
             }
@@ -93,7 +93,7 @@ class AuthController extends Controller
         return redirect()
             ->route('sales.login')
             ->withErrors([
-                'email' => 'بيانات الدخول غير صحيحة. يرجى التحقق من البريد الإلكتروني وكلمة المرور.',
+                'email' => __('sales.auth.invalid_credentials'),
             ])
             ->onlyInput('email');
     }
@@ -155,6 +155,7 @@ class AuthController extends Controller
             'sales/login',
             'sales/logout',
             'sales/register',
+            'sales/locale',
             'sales/push-subscriptions',
         ];
 

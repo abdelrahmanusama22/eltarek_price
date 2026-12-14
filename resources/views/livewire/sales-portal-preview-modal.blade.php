@@ -22,8 +22,8 @@
         icon="heroicon-m-eye"
         icon-size="lg"
         color="gray"
-        label="Live Sales Portal Preview"
-        tooltip="Live Sales Portal Preview"
+        label="{{ __('sales.preview_modal.title') }}"
+        tooltip="{{ __('sales.preview_modal.title') }}"
         wire:click="open"
     />
 
@@ -36,7 +36,7 @@
             'style' => 'height: min(90dvh, calc(100dvh - 2rem));',
         ])"
         class="sales-portal-preview"
-        aria-label="Live Sales Portal Preview"
+        aria-label="{{ __('sales.preview_modal.title') }}"
     >
         <div
             class="sp-preview"
@@ -57,7 +57,7 @@
             <div class="sp-preview-bar">
                 <div class="sp-preview-title">
                     <x-filament::icon icon="heroicon-m-eye" class="h-5 w-5" style="width:1.25rem;height:1.25rem" />
-                    <span>Live Sales Portal Preview</span>
+                    <span>{{ __('sales.preview_modal.title') }}</span>
                 </div>
 
                 <div class="sp-preview-actions">
@@ -67,7 +67,7 @@
                         icon="heroicon-m-arrow-path"
                         x-on:click="reload()"
                     >
-                        Refresh
+                        {{ __('sales.preview_modal.refresh') }}
                     </x-filament::button>
 
                     <x-filament::button
@@ -79,13 +79,13 @@
                         size="sm"
                         icon="heroicon-m-arrow-top-right-on-square"
                     >
-                        Open in New Tab
+                        {{ __('sales.preview_modal.open_new_tab') }}
                     </x-filament::button>
 
                     <x-filament::icon-button
                         icon="heroicon-m-x-mark"
                         color="gray"
-                        label="Close preview"
+                        label="{{ __('sales.preview_modal.close') }}"
                         x-on:click="$dispatch('close-modal', { id: @js(\App\Livewire\SalesPortalPreviewModal::MODAL_ID) })"
                     />
                 </div>
@@ -104,7 +104,7 @@
                         x-on:load="loading = false"
                         class="sp-preview-frame"
                         src="{{ $portalUrl }}"
-                        title="Live Sales Portal Preview"
+                        title="{{ __('sales.preview_modal.title') }}"
                         referrerpolicy="same-origin"
                     ></iframe>
                 @endif

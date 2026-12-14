@@ -17,20 +17,20 @@ class ListBulkOffers extends ListRecords
     {
         return [
             Actions\CreateAction::make()
-                ->label('Create New Bulk Offer')
+                ->label(__('admin.bulk_offer.create_new'))
                 ->icon('heroicon-o-plus')
-                ->modalHeading('Create & Apply New Bulk Offer')
+                ->modalHeading(__('admin.bulk_offer.create_heading'))
                 ->modalWidth('4xl')
                 ->after(function (BulkOffer $record) {
                     $count = BulkOfferManager::apply($record);
                     Notification::make()
-                        ->title("Bulk offer '{$record->title}' created and applied to {$count} vehicles.")
+                        ->title(__('admin.bulk_offer.notif_created', ['title' => $record->title, 'count' => $count]))
                         ->success()
                         ->send();
                 }),
 
             Actions\Action::make('go_to_pricing')
-                ->label('Vehicle Price Entries')
+                ->label(__('admin.bulk_offer.go_to_pricing'))
                 ->icon('heroicon-o-currency-dollar')
                 ->color('gray')
                 ->url(\App\Filament\Resources\PriceEntryResource::getUrl('index')),
