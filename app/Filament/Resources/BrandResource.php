@@ -3,12 +3,15 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\BrandResource\Pages;
+use App\Filament\Support\ExcelColumnFilter;
 use App\Models\Brand;
 use Filament\Forms;
 use Filament\Schemas\Schema;
 use Filament\Resources\Resource;
 use Filament\Tables;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
+use Illuminate\Support\HtmlString;
 use Filament\Actions;
 use App\Filament\Imports\BrandImporter;
 use App\Filament\Exports\BrandExporter;
@@ -104,7 +107,11 @@ class BrandResource extends Resource
                     ->square(),
 
                 Tables\Columns\TextColumn::make('name')
-                    ->label(__('admin.brand.name'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.brand.name'),
+                        'name',
+                        ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'brands.name'),
+                    ))
                     ->searchable()
                     ->sortable(),
 
@@ -124,6 +131,14 @@ class BrandResource extends Resource
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->filters([
+                ExcelColumnFilter::selectFilter(
+                    'name',
+                    __('admin.brand.name'),
+                    'brands.name',
+                    fn (): array => ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'brands.name'),
+                ),
+            ], layout: FiltersLayout::Hidden)
             ->headerActions([
                 ImportAction::make()
                     ->importer(BrandImporter::class)

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\CarResource\Pages;
 
+use App\Filament\Concerns\InteractsWithExcelColumnFilters;
 use App\Filament\Resources\CarResource;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
@@ -13,6 +14,8 @@ use Filament\Actions\Exports\Enums\ExportFormat;
 
 class ListCars extends ListRecords
 {
+    use InteractsWithExcelColumnFilters;
+
     protected static string $resource = CarResource::class;
 
     protected function getHeaderActions(): array

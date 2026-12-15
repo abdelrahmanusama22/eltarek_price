@@ -2,13 +2,20 @@
 
 namespace App\Filament\Resources\PriceEntryResource\RelationManagers;
 
+use App\Filament\Concerns\InteractsWithExcelColumnFilters;
+use App\Filament\Support\ExcelColumnFilter;
+use App\Models\User;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
 
 class ActivityLogsRelationManager extends RelationManager
 {
+    use InteractsWithExcelColumnFilters;
     /**
      * Spatie Activitylog v4+ exposes activitiesAsSubject (MorphMany) on LogsActivity trait.
      */
@@ -24,18 +31,65 @@ class ActivityLogsRelationManager extends RelationManager
         return 'heroicon-o-document-magnifying-glass';
     }
 
+    protected function getOwnerCauserOptions(): array
+    {
+        $baseQuery = $this->getOwnerRecord()->activitiesAsSubject()->getQuery();
+        $options = [];
+
+        if ((clone $baseQuery)->whereNull('causer_id')->exists()) {
+            $options['__system__'] = __('admin.common.system');
+        }
+
+        $userIds = (clone $baseQuery)
+            ->where('causer_type', User::class)
+            ->whereNotNull('causer_id')
+            ->distinct()
+            ->pluck('causer_id')
+            ->all();
+
+        if (! empty($userIds)) {
+            foreach (User::query()->whereIn('id', $userIds)->orderBy('name')->pluck('name', 'id') as $id => $name) {
+                $options[(string) $id] = (string) $name;
+            }
+        }
+
+        return $options;
+    }
+
+    protected function getOwnerEventOptions(): array
+    {
+        return ExcelColumnFilter::distinctColumnOptions(
+            $this->getOwnerRecord()->activitiesAsSubject()->getQuery(),
+            'event',
+            static fn (string $event): string => match ($event) {
+                'created' => __('admin.activity_log.event_created'),
+                'updated' => __('admin.activity_log.event_updated'),
+                'deleted' => __('admin.activity_log.event_deleted'),
+                default   => (string) str($event)->replace('_', ' ')->title(),
+            },
+        );
+    }
+
     public function table(Table $table): Table
     {
         return $table
             ->recordTitleAttribute('description')
             ->columns([
                 Tables\Columns\TextColumn::make('causer.name')
-                    ->label(__('admin.activity_log.changed_by'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.activity_log.changed_by'),
+                        'causer',
+                        $this->getOwnerCauserOptions(),
+                    ))
                     ->default(__('admin.common.system'))
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('event')
-                    ->label(__('admin.activity_log.event'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.activity_log.event'),
+                        'event',
+                        $this->getOwnerEventOptions(),
+                    ))
                     ->badge()
                     ->formatStateUsing(fn (?string $state): string => match ($state) {
                         'created' => __('admin.activity_log.event_created'),
@@ -110,6 +164,41 @@ class ActivityLogsRelationManager extends RelationManager
                     ->sortable(),
             ])
             ->defaultSort('created_at', 'desc')
+            ->filters([
+                Tables\Filters\SelectFilter::make('causer')
+                    ->label(__('admin.activity_log.changed_by'))
+                    ->multiple()
+                    ->options(fn (): array => $this->getOwnerCauserOptions())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $values = array_values(array_filter(
+                            array_map(static fn ($v): string => trim((string) $v), (array) ($data['values'] ?? [])),
+                            static fn (string $v): bool => $v !== '',
+                        ));
+
+                        if (empty($values)) {
+                            return $query;
+                        }
+
+                        return $query->where(function (Builder $sub) use ($values): void {
+                            if (in_array('__system__', $values, true)) {
+                                $sub->orWhereNull('causer_id');
+                            }
+                            $ids = array_values(array_filter($values, static fn (string $v): bool => $v !== '__system__'));
+                            if (! empty($ids)) {
+                                $sub->orWhere(function (Builder $u) use ($ids): void {
+                                    $u->where('causer_type', User::class)->whereIn('causer_id', $ids);
+                                });
+                            }
+                        });
+                    }),
+
+                ExcelColumnFilter::selectFilter(
+                    'event',
+                    __('admin.activity_log.event'),
+                    'event',
+                    fn (): array => $this->getOwnerEventOptions(),
+                ),
+            ], layout: FiltersLayout::Hidden)
             ->paginated([10, 25, 50])
             ->headerActions([])
             ->actions([])

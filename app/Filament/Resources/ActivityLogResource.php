@@ -3,11 +3,16 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\ActivityLogResource\Pages;
+use App\Filament\Support\ExcelColumnFilter;
+use App\Models\SalesUser;
+use App\Models\User;
 use Spatie\Activitylog\Models\Activity;
 use Filament\Resources\Resource;
 use Filament\Tables;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use Filament\Actions;
 use Filament\Schemas\Schema;
 use Filament\Infolists\Components\TextEntry;
@@ -63,18 +68,94 @@ class ActivityLogResource extends Resource
         return false;
     }
 
+    public static function getCauserFilterOptions(): array
+    {
+        $options = [];
+        $hasSystem = (clone static::getEloquentQuery())->reorder()->whereNull('causer_id')->exists();
+        if ($hasSystem) {
+            $options['__system__'] = __('admin.common.system');
+        }
+
+        $userIds = (clone static::getEloquentQuery())
+            ->reorder()
+            ->where('causer_type', User::class)
+            ->whereNotNull('causer_id')
+            ->distinct()
+            ->pluck('causer_id')
+            ->all();
+
+        if (! empty($userIds)) {
+            foreach (User::query()->whereIn('id', $userIds)->orderBy('name')->pluck('name', 'id') as $id => $name) {
+                $options[User::class . ':' . $id] = (string) $name;
+            }
+        }
+
+        $salesIds = (clone static::getEloquentQuery())
+            ->reorder()
+            ->where('causer_type', SalesUser::class)
+            ->whereNotNull('causer_id')
+            ->distinct()
+            ->pluck('causer_id')
+            ->all();
+
+        if (! empty($salesIds)) {
+            foreach (SalesUser::query()->whereIn('id', $salesIds)->orderBy('name')->pluck('name', 'id') as $id => $name) {
+                $options[SalesUser::class . ':' . $id] = (string) $name;
+            }
+        }
+
+        return $options;
+    }
+
+    public static function getSubjectTypeFilterOptions(): array
+    {
+        return ExcelColumnFilter::distinctColumnOptions(
+            static::getEloquentQuery(),
+            'subject_type',
+            static fn (string $class): string => match ($class) {
+                Brand::class      => __('admin.nav.brand'),
+                Car::class        => __('admin.nav.car'),
+                PriceEntry::class => __('admin.nav.price_entry'),
+                SalesUser::class  => __('admin.nav.sales_rep'),
+                default           => class_basename($class),
+            },
+        );
+    }
+
+    public static function getEventFilterOptions(): array
+    {
+        return ExcelColumnFilter::distinctColumnOptions(
+            static::getEloquentQuery(),
+            'event',
+            static fn (string $event): string => match ($event) {
+                'created' => __('admin.activity_log.event_created'),
+                'updated' => __('admin.activity_log.event_updated'),
+                'deleted' => __('admin.activity_log.event_deleted'),
+                default   => (string) str($event)->replace('_', ' ')->title(),
+            },
+        );
+    }
+
     public static function table(Table $table): Table
     {
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('causer.name')
-                    ->label(__('admin.activity_log.changed_by'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.activity_log.changed_by'),
+                        'causer',
+                        static::getCauserFilterOptions(),
+                    ))
                     ->default(__('admin.common.system'))
                     ->searchable()
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('subject_type')
-                    ->label(__('admin.activity_log.model'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.activity_log.model'),
+                        'subject_type',
+                        static::getSubjectTypeFilterOptions(),
+                    ))
                     ->formatStateUsing(fn ($state) => class_basename($state))
                     ->sortable(),
 
@@ -83,7 +164,11 @@ class ActivityLogResource extends Resource
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('event')
-                    ->label(__('admin.activity_log.event'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.activity_log.event'),
+                        'event',
+                        static::getEventFilterOptions(),
+                    ))
                     ->badge()
                     ->formatStateUsing(fn (?string $state): string => match ($state) {
                         'created' => __('admin.activity_log.event_created'),
@@ -189,21 +274,48 @@ class ActivityLogResource extends Resource
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
-                Tables\Filters\SelectFilter::make('event')
-                    ->label(__('admin.activity_log.event'))
-                    ->options([
-                        'created' => __('admin.activity_log.event_created'),
-                        'updated' => __('admin.activity_log.event_updated'),
-                        'deleted' => __('admin.activity_log.event_deleted'),
-                    ]),
-                Tables\Filters\SelectFilter::make('subject_type')
-                    ->label(__('admin.activity_log.model_type'))
-                    ->options([
-                        Brand::class      => __('admin.nav.brand'),
-                        Car::class        => __('admin.nav.car'),
-                        PriceEntry::class => __('admin.nav.price_entry'),
-                    ]),
-            ])
+                Tables\Filters\SelectFilter::make('causer')
+                    ->label(__('admin.activity_log.changed_by'))
+                    ->multiple()
+                    ->options(fn (): array => static::getCauserFilterOptions())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $values = array_values(array_filter(
+                            array_map(static fn ($v): string => trim((string) $v), (array) ($data['values'] ?? [])),
+                            static fn (string $v): bool => $v !== '',
+                        ));
+
+                        if (empty($values)) {
+                            return $query;
+                        }
+
+                        return $query->where(function (Builder $sub) use ($values): void {
+                            foreach ($values as $value) {
+                                if ($value === '__system__') {
+                                    $sub->orWhereNull('causer_id');
+                                } elseif (str_contains($value, ':')) {
+                                    [$type, $id] = explode(':', $value, 2);
+                                    $sub->orWhere(function (Builder $pair) use ($type, $id): void {
+                                        $pair->where('causer_type', $type)->where('causer_id', $id);
+                                    });
+                                }
+                            }
+                        });
+                    }),
+
+                ExcelColumnFilter::selectFilter(
+                    'event',
+                    __('admin.activity_log.event'),
+                    'event',
+                    fn (): array => static::getEventFilterOptions(),
+                ),
+
+                ExcelColumnFilter::selectFilter(
+                    'subject_type',
+                    __('admin.activity_log.model_type'),
+                    'subject_type',
+                    fn (): array => static::getSubjectTypeFilterOptions(),
+                ),
+            ], layout: FiltersLayout::Hidden)
             ->actions([
                 Actions\ViewAction::make(),
             ])

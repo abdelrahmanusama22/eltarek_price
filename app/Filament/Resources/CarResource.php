@@ -3,15 +3,19 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\CarResource\Pages;
+use App\Filament\Support\ExcelColumnFilter;
+use App\Models\Brand;
 use App\Models\Car;
 use Filament\Forms;
 use Filament\Schemas\Schema;
 use Filament\Schemas;
 use Filament\Resources\Resource;
 use Filament\Tables;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Filament\Actions;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use App\Filament\Imports\CarImporter;
 use App\Filament\Exports\CarExporter;
 use Filament\Actions\ImportAction;
@@ -166,6 +170,25 @@ class CarResource extends Resource
         ]);
     }
 
+    public static function getBrandFilterOptions(): array
+    {
+        return ExcelColumnFilter::distinctRelationOptions(
+            static::getEloquentQuery(),
+            'cars.brand_id',
+            Brand::class,
+        );
+    }
+
+    public static function getHoldStatusFilterOptions(): array
+    {
+        return [
+            'NO'           => __('admin.hold.no_available'),
+            'YES'          => __('admin.hold.yes_hidden'),
+            'Wishing List' => __('admin.hold.wishing_list'),
+            'STOP'         => __('admin.hold.stop'),
+        ];
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -176,7 +199,11 @@ class CarResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('crm_id')
-                    ->label(__('admin.price_entry.crm_id'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.price_entry.crm_id'),
+                        'crm_id',
+                        ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'cars.crm_id'),
+                    ))
                     ->placeholder(__('admin.car.not_synced'))
                     ->badge()
                     ->color(fn (?string $state): string => $state === null ? 'warning' : 'success')
@@ -184,47 +211,71 @@ class CarResource extends Resource
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('brand.name')
-                    ->label(__('admin.car.brand'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.car.brand'),
+                        'brand',
+                        static::getBrandFilterOptions(),
+                    ))
                     ->badge()
                     ->sortable()
                     ->searchable()
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('model_name')
-                    ->label(__('admin.price_entry.model'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.price_entry.model'),
+                        'model_name',
+                        ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'cars.model_name'),
+                    ))
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('model_sales_code')
-                    ->label(__('admin.price_entry.sales_code'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.price_entry.sales_code'),
+                        'model_sales_code',
+                        ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'cars.model_sales_code'),
+                        wide: true,
+                    ))
                     ->searchable()
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('year')
-                    ->label(__('admin.car.year'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.car.year'),
+                        'year',
+                        ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'cars.year'),
+                    ))
                     ->sortable()
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('category')
-                    ->label(__('admin.car.category'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.car.category'),
+                        'category',
+                        ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'cars.category'),
+                    ))
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('official_price')
-                    ->label(__('admin.car.official_price_short'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.car.official_price_short'),
+                        'official_price',
+                        ExcelColumnFilter::distinctMoneyOptions(static::getEloquentQuery(), 'cars.official_price'),
+                    ))
                     ->money('EGP')
                     ->sortable()
                     ->toggleable(),
 
                 Tables\Columns\SelectColumn::make('crm_hold_status')
-                    ->label(__('admin.car.crm_hold'))
-                    ->options([
-                        'NO'           => __('admin.hold.no_available'),
-                        'YES'          => __('admin.hold.yes_hidden'),
-                        'Wishing List' => __('admin.hold.wishing_list'),
-                        'STOP'         => __('admin.hold.stop'),
-                    ])
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.car.crm_hold'),
+                        'crm_hold_status',
+                        static::getHoldStatusFilterOptions(),
+                    ))
+                    ->options(fn (): array => static::getHoldStatusFilterOptions())
                     ->disabled(fn (Car $record): bool => ! (bool) auth()->user()?->can('update', $record))
                     ->beforeStateUpdated(function (Car $record): void {
                         abort_unless((bool) auth()->user()?->can('update', $record), 403);
@@ -233,27 +284,82 @@ class CarResource extends Resource
                     ->toggleable(),
 
                 Tables\Columns\IconColumn::make('has_price_entry')
-                    ->label(__('admin.car.has_price_entry'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::ternaryLabel(
+                        __('admin.car.has_price_entry'),
+                        'has_price_entry',
+                        __('admin.car.has_price_entry_true'),
+                        __('admin.car.has_price_entry_false'),
+                    ))
                     ->boolean()
                     ->getStateUsing(fn (Car $record) => $record->priceEntry !== null)
                     ->toggleable(),
             ])
             ->filters([
-                Tables\Filters\SelectFilter::make('brand')
-                    ->label(__('admin.car.brand'))
-                    ->relationship('brand', 'name')
-                    ->searchable()
-                    ->preload(),
+                ExcelColumnFilter::selectFilter(
+                    'crm_id',
+                    __('admin.price_entry.crm_id'),
+                    'cars.crm_id',
+                    fn (): array => ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'cars.crm_id'),
+                ),
+
+                ExcelColumnFilter::selectFilter(
+                    'brand',
+                    __('admin.car.brand'),
+                    'cars.brand_id',
+                    fn (): array => static::getBrandFilterOptions(),
+                ),
+
+                ExcelColumnFilter::selectFilter(
+                    'model_name',
+                    __('admin.price_entry.model'),
+                    'cars.model_name',
+                    fn (): array => ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'cars.model_name'),
+                ),
+
+                ExcelColumnFilter::selectFilter(
+                    'model_sales_code',
+                    __('admin.price_entry.sales_code'),
+                    'cars.model_sales_code',
+                    fn (): array => ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'cars.model_sales_code'),
+                ),
+
+                ExcelColumnFilter::selectFilter(
+                    'year',
+                    __('admin.car.year'),
+                    'cars.year',
+                    fn (): array => ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'cars.year'),
+                ),
+
+                ExcelColumnFilter::selectFilter(
+                    'category',
+                    __('admin.car.category'),
+                    'cars.category',
+                    fn (): array => ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'cars.category'),
+                ),
+
+                ExcelColumnFilter::moneySelectFilter(
+                    'official_price',
+                    __('admin.car.official_price_short'),
+                    'cars.official_price',
+                    fn (): array => ExcelColumnFilter::distinctMoneyOptions(static::getEloquentQuery(), 'cars.official_price'),
+                ),
 
                 Tables\Filters\SelectFilter::make('crm_hold_status')
                     ->label(__('admin.car.crm_hold_status'))
-                    ->options([
-                        'NO'           => __('admin.hold.no_available'),
-                        'YES'          => __('admin.hold.yes_hidden'),
-                        'Wishing List' => __('admin.hold.wishing_list'),
-                        'STOP'         => __('admin.hold.stop'),
-                    ]),
-            ])
+                    ->multiple()
+                    ->options(fn (): array => static::getHoldStatusFilterOptions()),
+
+                Tables\Filters\TernaryFilter::make('has_price_entry')
+                    ->label(__('admin.car.has_price_entry'))
+                    ->placeholder(__('admin.excel_filter.all_entries'))
+                    ->trueLabel(__('admin.car.has_price_entry_true'))
+                    ->falseLabel(__('admin.car.has_price_entry_false'))
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query->whereHas('priceEntry'),
+                        false: fn (Builder $query): Builder => $query->whereDoesntHave('priceEntry'),
+                        blank: fn (Builder $query): Builder => $query,
+                    ),
+            ], layout: FiltersLayout::Hidden)
             ->headerActions([
                 ImportAction::make()
                     ->importer(CarImporter::class)

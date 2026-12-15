@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\UserResource\Pages;
+use App\Filament\Support\ExcelColumnFilter;
 use App\Models\Brand;
 use App\Models\User;
 use Filament\Forms;
@@ -10,11 +11,15 @@ use Filament\Schemas\Schema;
 use Filament\Schemas;
 use Filament\Resources\Resource;
 use Filament\Tables;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Filament\Actions;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\HtmlString;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Spatie\Permission\Models\Role;
 
 class UserResource extends Resource
 {
@@ -160,27 +165,64 @@ class UserResource extends Resource
         ]);
     }
 
+    public static function getRoleFilterOptions(): array
+    {
+        return Role::query()
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->map(fn (string $name): string => match ($name) {
+                'super_admin'   => __('admin.user.role_super_admin'),
+                'Brand Manager' => __('admin.user.role_brand_manager'),
+                'sales'         => __('admin.user.role_sales'),
+                default         => (string) str($name)->title(),
+            })
+            ->all();
+    }
+
+    public static function getAuthorizedBrandFilterOptions(): array
+    {
+        return ['__all__' => __('admin.user.all_brands_badge')]
+            + Brand::query()->orderBy('name')->pluck('name', 'id')->all();
+    }
+
     public static function table(Table $table): Table
     {
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name')
-                    ->label(__('admin.common.name'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.common.name'),
+                        'name',
+                        ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'users.name'),
+                    ))
                     ->searchable()
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('email')
-                    ->label(__('admin.common.email'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.common.email'),
+                        'email',
+                        ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'users.email'),
+                        wide: true,
+                    ))
                     ->searchable()
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('username')
-                    ->label(__('admin.common.username'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.common.username'),
+                        'username',
+                        ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'users.username'),
+                    ))
                     ->searchable()
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('roles.name')
-                    ->label(__('admin.user.roles'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.user.roles'),
+                        'roles',
+                        static::getRoleFilterOptions(),
+                    ))
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'super_admin'   => 'danger',
@@ -196,7 +238,11 @@ class UserResource extends Resource
                     }),
 
                 Tables\Columns\TextColumn::make('authorized_brands_display')
-                    ->label(__('admin.user.authorized_brands'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.user.authorized_brands'),
+                        'authorized_brands',
+                        static::getAuthorizedBrandFilterOptions(),
+                    ))
                     ->badge()
                     ->getStateUsing(function (User $record): array {
                         if ($record->hasAllBrandsAccess()) {
@@ -214,10 +260,67 @@ class UserResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                ExcelColumnFilter::selectFilter(
+                    'name',
+                    __('admin.common.name'),
+                    'users.name',
+                    fn (): array => ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'users.name'),
+                ),
+
+                ExcelColumnFilter::selectFilter(
+                    'email',
+                    __('admin.common.email'),
+                    'users.email',
+                    fn (): array => ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'users.email'),
+                ),
+
+                ExcelColumnFilter::selectFilter(
+                    'username',
+                    __('admin.common.username'),
+                    'users.username',
+                    fn (): array => ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'users.username'),
+                ),
+
                 Tables\Filters\SelectFilter::make('roles')
                     ->label(__('admin.user.roles'))
-                    ->relationship('roles', 'name'),
-            ])
+                    ->multiple()
+                    ->options(fn (): array => static::getRoleFilterOptions())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $values = array_values(array_filter((array) ($data['values'] ?? []), static fn ($v): bool => filled($v)));
+
+                        return empty($values)
+                            ? $query
+                            : $query->whereHas('roles', fn (Builder $roleQuery): Builder => $roleQuery->whereIn('roles.id', $values));
+                    }),
+
+                Tables\Filters\SelectFilter::make('authorized_brands')
+                    ->label(__('admin.user.authorized_brands'))
+                    ->multiple()
+                    ->options(fn (): array => static::getAuthorizedBrandFilterOptions())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $values = array_values(array_filter(
+                            array_map(static fn ($v): string => trim((string) $v), (array) ($data['values'] ?? [])),
+                            static fn (string $v): bool => $v !== '',
+                        ));
+
+                        if (empty($values)) {
+                            return $query;
+                        }
+
+                        $includeAllBrands = in_array('__all__', $values, true);
+                        $brandIds = array_values(array_filter($values, static fn (string $v): bool => $v !== '__all__'));
+
+                        return $query->where(function (Builder $sub) use ($includeAllBrands, $brandIds): void {
+                            if ($includeAllBrands) {
+                                $sub->orWhere('users.all_brands', true)
+                                    ->orWhereHas('roles', fn (Builder $roleQuery): Builder => $roleQuery->where('roles.name', 'super_admin'));
+                            }
+                            if (! empty($brandIds)) {
+                                $sub->orWhereHas('brands', fn (Builder $brandQuery): Builder => $brandQuery->whereIn('brands.id', $brandIds));
+                            }
+                        });
+                    }),
+            ], layout: FiltersLayout::Hidden)
             ->actions([
                 Actions\EditAction::make(),
                 Actions\DeleteAction::make(),

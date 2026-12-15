@@ -3,12 +3,15 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\SalesResource\Pages;
+use App\Filament\Support\ExcelColumnFilter;
+use App\Models\Branch;
 use App\Models\SalesUser;
 use Filament\Forms;
 use Filament\Schemas\Schema;
 use Filament\Schemas;
 use Filament\Resources\Resource;
 use Filament\Tables;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -17,6 +20,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\HtmlString;
 use Filament\Notifications\Notification;
 
 class SalesResource extends Resource
@@ -115,26 +119,48 @@ class SalesResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name')
-                    ->label(__('admin.common.name'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.common.name'),
+                        'name',
+                        ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'sales_users.name'),
+                    ))
                     ->searchable()
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('email')
-                    ->label(__('admin.common.email'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.common.email'),
+                        'email',
+                        ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'sales_users.email'),
+                        wide: true,
+                    ))
                     ->searchable()
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('phone')
-                    ->label(__('admin.common.phone'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.common.phone'),
+                        'phone',
+                        ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'sales_users.phone'),
+                    ))
                     ->searchable(),
 
                 Tables\Columns\TextColumn::make('branch.name')
-                    ->label(__('admin.sales_user.branch'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.sales_user.branch'),
+                        'branch',
+                        ExcelColumnFilter::distinctRelationOptions(static::getEloquentQuery(), 'sales_users.branch_id', Branch::class),
+                    ))
                     ->sortable(),
 
                 Tables\Columns\IconColumn::make('is_approved')
                     ->boolean()
-                    ->label(__('admin.sales_user.approved'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::ternaryLabel(
+                        __('admin.sales_user.approved'),
+                        'is_approved',
+                        __('admin.sales_user.approved_only'),
+                        __('admin.sales_user.pending_only'),
+                    ))
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('created_at')
@@ -144,10 +170,41 @@ class SalesResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                ExcelColumnFilter::selectFilter(
+                    'name',
+                    __('admin.common.name'),
+                    'sales_users.name',
+                    fn (): array => ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'sales_users.name'),
+                ),
+
+                ExcelColumnFilter::selectFilter(
+                    'email',
+                    __('admin.common.email'),
+                    'sales_users.email',
+                    fn (): array => ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'sales_users.email'),
+                ),
+
+                ExcelColumnFilter::selectFilter(
+                    'phone',
+                    __('admin.common.phone'),
+                    'sales_users.phone',
+                    fn (): array => ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'sales_users.phone'),
+                ),
+
+                ExcelColumnFilter::selectFilter(
+                    'branch',
+                    __('admin.sales_user.branch'),
+                    'sales_users.branch_id',
+                    fn (): array => ExcelColumnFilter::distinctRelationOptions(static::getEloquentQuery(), 'sales_users.branch_id', Branch::class),
+                ),
+
                 Tables\Filters\TernaryFilter::make('is_approved')
                     ->label(__('admin.sales_user.approval_status'))
+                    ->placeholder(__('admin.excel_filter.all_entries'))
+                    ->trueLabel(__('admin.sales_user.approved_only'))
+                    ->falseLabel(__('admin.sales_user.pending_only'))
                     ->boolean(),
-            ])
+            ], layout: FiltersLayout::Hidden)
             ->actions([
                 Action::make('approve')
                     ->label(__('admin.sales_user.approve'))

@@ -329,8 +329,10 @@ return [
         'crm_hold_status'      => 'حالة الإيقاف في CRM',
         'crm_hold'             => 'حالة CRM',
         'internal_id'          => 'المعرّف الداخلي',
-        'not_synced'           => 'غير متزامن بعد',
-        'has_price_entry'      => 'له سجل سعر',
+        'not_synced'            => 'غير متزامن بعد',
+        'has_price_entry'       => 'له سجل سعر',
+        'has_price_entry_true'  => 'له سجل سعر',
+        'has_price_entry_false' => 'بدون سجل سعر',
     ],
 
     'sales_user' => [
@@ -338,6 +340,8 @@ return [
         'branch'          => 'الفرع',
         'approved'        => 'معتمد',
         'approval_status' => 'حالة الاعتماد',
+        'approved_only'   => 'المعتمدون فقط',
+        'pending_only'    => 'قيد المراجعة فقط',
         'approve'         => 'اعتماد الحساب',
         'approved_notif'  => 'تم اعتماد الحساب بنجاح',
         'email_unique'    => 'البريد الإلكتروني مسجّل بالفعل لمندوب مبيعات آخر.',
@@ -379,6 +383,8 @@ return [
         'price_basis'    => 'أساس الحساب الافتراضي',
         'value'          => 'القيمة',
         'is_active'      => 'نشط',
+        'active_only'    => 'النشطة فقط',
+        'inactive_only'  => 'المتوقفة فقط',
     ],
 
     'activity_log' => [

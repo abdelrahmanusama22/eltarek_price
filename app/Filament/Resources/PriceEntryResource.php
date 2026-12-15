@@ -6,6 +6,7 @@ use App\Filament\Exports\PriceEntryExporter;
 use App\Filament\Imports\PriceEntryImporter;
 use App\Filament\Resources\PriceEntryResource\Pages;
 use App\Filament\Resources\PriceEntryResource\RelationManagers\ActivityLogsRelationManager;
+use App\Filament\Support\ExcelColumnFilter;
 use App\Models\Brand;
 use App\Models\Car;
 use App\Models\PriceEntry;
@@ -297,14 +298,7 @@ class PriceEntryResource extends Resource
      */
     protected static function excelColumnLabel(string $title, string $filterName, string $type, array $config = []): HtmlString
     {
-        return new HtmlString(
-            view('filament.tables.excel-column-filter-header', [
-                'title'      => $title,
-                'filterName' => $filterName,
-                'type'       => $type,
-                'config'     => $config,
-            ])->render()
-        );
+        return ExcelColumnFilter::label($title, $filterName, $type, $config);
     }
 
     // -------------------------------------------------------------------------

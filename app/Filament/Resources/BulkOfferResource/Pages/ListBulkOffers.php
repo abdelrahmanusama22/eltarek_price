@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\BulkOfferResource\Pages;
 
+use App\Filament\Concerns\InteractsWithExcelColumnFilters;
 use App\Filament\Resources\BulkOfferResource;
 use App\Models\BulkOffer;
 use App\Services\BulkOfferManager;
@@ -11,6 +12,8 @@ use Filament\Resources\Pages\ListRecords;
 
 class ListBulkOffers extends ListRecords
 {
+    use InteractsWithExcelColumnFilters;
+
     protected static string $resource = BulkOfferResource::class;
 
     protected function getHeaderActions(): array
