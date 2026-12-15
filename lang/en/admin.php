@@ -329,8 +329,10 @@ return [
         'crm_hold_status'      => 'CRM Hold Status',
         'crm_hold'             => 'CRM Hold',
         'internal_id'          => 'Internal ID',
-        'not_synced'           => 'Not Synced Yet',
-        'has_price_entry'      => 'Has Price Entry',
+        'not_synced'            => 'Not Synced Yet',
+        'has_price_entry'       => 'Has Price Entry',
+        'has_price_entry_true'  => 'Has Price Entry',
+        'has_price_entry_false' => 'No Price Entry',
     ],
 
     'sales_user' => [
@@ -338,6 +340,8 @@ return [
         'branch'          => 'Branch',
         'approved'        => 'Approved',
         'approval_status' => 'Approval Status',
+        'approved_only'   => 'Approved Only',
+        'pending_only'    => 'Pending Approval',
         'approve'         => 'Approve',
         'approved_notif'  => 'Approved successfully',
         'email_unique'    => 'This email is already registered to another sales representative.',
@@ -379,6 +383,8 @@ return [
         'price_basis'    => 'Default Price Basis',
         'value'          => 'Value',
         'is_active'      => 'Active',
+        'active_only'    => 'Active Only',
+        'inactive_only'  => 'Inactive Only',
     ],
 
     'activity_log' => [

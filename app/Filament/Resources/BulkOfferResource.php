@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\BulkOfferResource\Pages;
+use App\Filament\Support\ExcelColumnFilter;
 use App\Models\Brand;
 use App\Models\BulkOffer;
 use App\Models\Car;
@@ -13,9 +14,11 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 
 class BulkOfferResource extends Resource
 {
@@ -210,7 +213,12 @@ class BulkOfferResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('title')
-                    ->label(__('admin.bulk_offer.col_title'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.bulk_offer.col_title'),
+                        'title',
+                        ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'bulk_offers.title'),
+                        wide: true,
+                    ))
                     ->searchable()
                     ->sortable()
                     ->weight('bold')
@@ -219,7 +227,14 @@ class BulkOfferResource extends Resource
                     ->copyMessage(__('admin.bulk_offer.col_copied')),
 
                 Tables\Columns\TextColumn::make('offer_type')
-                    ->label(__('admin.bulk_offer.col_type'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.bulk_offer.col_type'),
+                        'offer_type',
+                        [
+                            'fixed'      => __('admin.offer_type.fixed'),
+                            'percentage' => __('admin.offer_type.percentage'),
+                        ],
+                    ))
                     ->badge()
                     ->formatStateUsing(fn ($state) => $state === 'percentage' ? __('admin.offer_type.percentage') : __('admin.offer_type.fixed'))
                     ->color(fn ($state) => $state === 'percentage' ? 'info' : 'success'),
@@ -235,14 +250,30 @@ class BulkOfferResource extends Resource
                     ->weight('semibold'),
 
                 Tables\Columns\TextColumn::make('price_basis')
-                    ->label(__('admin.bulk_offer.col_basis'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.bulk_offer.col_basis'),
+                        'price_basis',
+                        [
+                            'execution_price'   => __('admin.offer_basis.execution_price'),
+                            'official_price'    => __('admin.offer_basis.official_price'),
+                            'max_selling_price' => __('admin.offer_basis.max_selling_price'),
+                        ],
+                    ))
                     ->badge()
                     ->formatStateUsing(fn (?string $state) => \App\Models\PriceEntry::offerPriceBasisLabel($state))
                     ->color(fn (?string $state) => \App\Models\PriceEntry::normalizeOfferPriceBasis($state) === \App\Models\PriceEntry::OFFER_BASIS_OFFICIAL ? 'info' : 'gray')
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('formatted_scope')
-                    ->label(__('admin.bulk_offer.col_scope'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::multiSelectLabel(
+                        __('admin.bulk_offer.col_scope'),
+                        'scope',
+                        [
+                            'all'    => __('admin.bulk_offer.scope_all'),
+                            'brands' => __('admin.bulk_offer.scope_brands'),
+                            'models' => __('admin.bulk_offer.scope_models'),
+                        ],
+                    ))
                     ->badge()
                     ->color('primary')
                     ->tooltip(function (BulkOffer $record) {
@@ -270,7 +301,13 @@ class BulkOfferResource extends Resource
                     ->formatStateUsing(fn ($state) => __('admin.bulk_offer.cars_count', ['count' => $state])),
 
                 Tables\Columns\ToggleColumn::make('is_active')
-                    ->label(__('admin.common.active'))
+                    ->label(fn (): HtmlString => ExcelColumnFilter::ternaryLabel(
+                        __('admin.common.active'),
+                        'is_active',
+                        __('admin.bulk_offer.filter_active_only'),
+                        __('admin.bulk_offer.filter_inactive_only'),
+                        __('admin.bulk_offer.filter_all_offers'),
+                    ))
                     ->disabled(fn (BulkOffer $record): bool => ! (bool) auth()->user()?->can('update', $record))
                     ->beforeStateUpdated(function (BulkOffer $record): void {
                         abort_unless((bool) auth()->user()?->can('update', $record), 403);
@@ -294,6 +331,34 @@ class BulkOfferResource extends Resource
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
+                ExcelColumnFilter::selectFilter(
+                    'title',
+                    __('admin.bulk_offer.col_title'),
+                    'bulk_offers.title',
+                    fn (): array => ExcelColumnFilter::distinctColumnOptions(static::getEloquentQuery(), 'bulk_offers.title'),
+                ),
+
+                ExcelColumnFilter::selectFilter(
+                    'offer_type',
+                    __('admin.bulk_offer.col_type'),
+                    'bulk_offers.offer_type',
+                    fn (): array => [
+                        'fixed'      => __('admin.offer_type.fixed'),
+                        'percentage' => __('admin.offer_type.percentage'),
+                    ],
+                ),
+
+                ExcelColumnFilter::selectFilter(
+                    'price_basis',
+                    __('admin.bulk_offer.col_basis'),
+                    'bulk_offers.price_basis',
+                    fn (): array => [
+                        'execution_price'   => __('admin.offer_basis.execution_price'),
+                        'official_price'    => __('admin.offer_basis.official_price'),
+                        'max_selling_price' => __('admin.offer_basis.max_selling_price'),
+                    ],
+                ),
+
                 Tables\Filters\TernaryFilter::make('is_active')
                     ->label(__('admin.bulk_offer.filter_active_status'))
                     ->placeholder(__('admin.bulk_offer.filter_all_offers'))
@@ -302,12 +367,13 @@ class BulkOfferResource extends Resource
 
                 Tables\Filters\SelectFilter::make('scope')
                     ->label(__('admin.bulk_offer.target_scope'))
+                    ->multiple()
                     ->options([
                         'all'    => __('admin.bulk_offer.scope_all'),
                         'brands' => __('admin.bulk_offer.scope_brands'),
                         'models' => __('admin.bulk_offer.scope_models'),
                     ]),
-            ])
+            ], layout: FiltersLayout::Hidden)
             ->actions([
                 // ── 1. View Details / Snapshot ────────────────────────────────
                 Actions\Action::make('snapshot')
