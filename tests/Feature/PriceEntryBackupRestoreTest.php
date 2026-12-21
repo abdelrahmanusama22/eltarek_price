@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exports\PriceEntryBackupExport;
 use App\Filament\Resources\PriceEntryResource\Pages\ListPriceEntries;
 use App\Models\Brand;
 use App\Models\Car;
@@ -14,6 +15,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
+use Maatwebsite\Excel\Facades\Excel;
 use RuntimeException;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
@@ -331,6 +333,126 @@ class PriceEntryBackupRestoreTest extends TestCase
 
         $remainingIds = PriceEntryBackup::query()->orderBy('id')->pluck('id')->all();
         $this->assertSame(array_slice($createdIds, -3), $remainingIds);
+    }
+
+    public function test_authorized_users_can_export_snapshot_as_excel_with_historical_data_scoping_and_formula_escaping(): void
+    {
+        $audiEntry = PriceEntry::create([
+            'crm_id'           => 'CRM-EXP-AUDI',
+            'brand_id'         => $this->audi->id,
+            'model_name'       => 'Q8',
+            'model_sales_code' => 'AUDI-Q8-EXP',
+            'year'             => 2026,
+            'official_price'   => 4_000_000,
+            'execution_price'  => 4_200_000,
+            'hold_status'      => 'NO',
+            'additional_info'  => '=HYPERLINK("http://evil.test","click")',
+        ]);
+
+        $bmwEntry = PriceEntry::create([
+            'crm_id'           => 'CRM-EXP-BMW',
+            'brand_id'         => $this->bmw->id,
+            'model_name'       => 'X6',
+            'model_sales_code' => 'BMW-X6-EXP',
+            'year'             => 2026,
+            'official_price'   => 6_000_000,
+            'execution_price'  => 6_200_000,
+            'hold_status'      => 'STOP',
+        ]);
+
+        $service = app(PriceEntryBackupService::class);
+        $fullBackup = $service->createSnapshot($this->superAdmin, null, PriceEntryBackup::REASON_MANUAL, 'Pre-Mutation Snapshot');
+
+        $manager = User::factory()->create(['username' => 'audi_export_mgr']);
+        $manager->assignRole($this->brandManagerRole);
+        $manager->givePermissionTo(['ViewAny:PriceEntry', 'Update:PriceEntry', 'Restore:PriceEntry']);
+        $manager->brands()->sync([$this->audi->id]);
+
+        $audiBackup = $service->createSnapshot($manager, null, PriceEntryBackup::REASON_MANUAL, 'Audi Export Snapshot');
+
+        // Mutate live Audi row and hard-delete live BMW row AFTER snapshots were taken
+        $audiEntry->update([
+            'official_price'  => 1_234_567,
+            'execution_price' => 1_234_567,
+            'model_name'      => 'MUTATED-LIVE-NAME',
+        ]);
+        $bmwEntry->delete();
+
+        // 1. Guest is redirected to admin login
+        $this->get(route('admin.price-entries.backups.export', $fullBackup))
+            ->assertRedirect(route('filament.admin.auth.login'));
+
+        // 2. Offers-only user is forbidden (403)
+        $offersUser = User::factory()->create(['username' => 'offers_export_denied']);
+        $offersUser->assignRole($this->offersOnlyRole);
+        $offersUser->givePermissionTo([PriceEntryPolicy::PERMISSION_UPDATE_DYNAMIC_OFFERS]);
+        $this->actingAs($offersUser, 'web')
+            ->get(route('admin.price-entries.backups.export', $audiBackup))
+            ->assertForbidden();
+
+        // 3. Brand manager WITHOUT Restore:PriceEntry is forbidden (403)
+        $updateOnlyMgr = User::factory()->create(['username' => 'upd_only_export_denied']);
+        $updateOnlyMgr->assignRole($this->brandManagerRole);
+        $updateOnlyMgr->givePermissionTo(['ViewAny:PriceEntry', 'Update:PriceEntry']);
+        $updateOnlyMgr->brands()->sync([$this->audi->id]);
+        $this->actingAs($updateOnlyMgr, 'web')
+            ->get(route('admin.price-entries.backups.export', $audiBackup))
+            ->assertForbidden();
+
+        // 4. Audi brand manager with Restore:PriceEntry is forbidden from exporting full-catalog snapshot (403)
+        $this->actingAs($manager, 'web')
+            ->get(route('admin.price-entries.backups.export', $fullBackup))
+            ->assertForbidden();
+
+        // 5. Render modal partial and confirm per-row Excel export link is present
+        $renderedModal = view('filament.resources.price-entries.backups-list', [
+            'backups' => $service->listAccessibleBackups($this->superAdmin),
+        ])->render();
+        $this->assertStringContainsString(route('admin.price-entries.backups.export', $fullBackup), $renderedModal);
+        $this->assertStringContainsString('data-backup-export="' . $fullBackup->id . '"', $renderedModal);
+
+        // 6. Super admin download exports historical snapshot rows (NOT mutated live rows) & neutralizes formulas
+        Excel::fake();
+
+        $expectedFilename = 'price_entries_backup_' . $fullBackup->id . '_' . $fullBackup->created_at->format('Y-m-d_His') . '.xlsx';
+
+        $this->actingAs($this->superAdmin, 'web')
+            ->get(route('admin.price-entries.backups.export', $fullBackup))
+            ->assertOk();
+
+        Excel::assertDownloaded($expectedFilename, function (PriceEntryBackupExport $export): bool {
+            $collection = $export->collection();
+            if ($collection->count() !== 2) {
+                return false;
+            }
+
+            $mapped = $collection->map(fn ($row) => $export->map($row))->values()->all();
+
+            // First row = historical Audi Q8 (4,000,000 / 4,200,000, NOT mutated 1,234,567) with escaped formula
+            $audiRow = $mapped[0];
+            $bmwRow  = $mapped[1];
+
+            return $audiRow[3] === 'Q8'
+                && (float) $audiRow[6] === 4_000_000.0
+                && (float) $audiRow[7] === 4_200_000.0
+                && str_starts_with((string) $audiRow[16], "'=HYPERLINK")
+                // Second row = deleted BMW X6 still preserved in snapshot
+                && $bmwRow[3] === 'X6'
+                && (float) $bmwRow[6] === 6_000_000.0
+                && $bmwRow[12] === 'STOP';
+        });
+
+        // 7. Authorized Audi brand manager CAN export their own Audi-scoped snapshot (1 row, no BMW/STOP)
+        $audiFilename = 'price_entries_backup_' . $audiBackup->id . '_' . $audiBackup->created_at->format('Y-m-d_His') . '.xlsx';
+
+        $this->actingAs($manager, 'web')
+            ->get(route('admin.price-entries.backups.export', $audiBackup))
+            ->assertOk();
+
+        Excel::assertDownloaded($audiFilename, function (PriceEntryBackupExport $export): bool {
+            return $export->collection()->count() === 1
+                && $export->map($export->collection()->first())[3] === 'Q8';
+        });
     }
 
     /**

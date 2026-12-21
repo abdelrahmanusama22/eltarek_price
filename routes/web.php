@@ -11,6 +11,11 @@ Route::redirect('/', '/sales');
 Route::post('/admin/locale', [\App\Http\Controllers\Admin\LocaleController::class, 'switch'])
     ->name('admin.locale.switch');
 
+// Admin Price Entries Snapshot Excel Export (auth:web + PriceEntryPolicy::canRestoreBackup)
+Route::get('/admin/price-entries/backups/{backup}/export', [\App\Http\Controllers\Admin\PriceEntryBackupExportController::class, 'export'])
+    ->middleware('auth:web')
+    ->name('admin.price-entries.backups.export');
+
 Route::prefix('sales')->name('sales.')->group(function () {
     // Locale Switcher (accessible for both guest auth pages and authenticated portal)
     Route::post('/locale', [\App\Http\Controllers\Sales\LocaleController::class, 'switch'])->name('locale.switch');
