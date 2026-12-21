@@ -6,6 +6,7 @@ namespace App\Policies;
 
 use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\PriceEntry;
+use App\Models\PriceEntryBackup;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class PriceEntryPolicy
@@ -73,6 +74,75 @@ class PriceEntryPolicy
         }
 
         return ! self::canFullyUpdate($authUser) && $authUser->can(self::PERMISSION_UPDATE_DYNAMIC_OFFERS);
+    }
+
+    /**
+     * Whether the user can create a PriceEntry snapshot backup.
+     * Super admins can create full or scoped backups; full price editors with assigned brands
+     * can create snapshots strictly scoped to their accessible brands.
+     */
+    public static function canCreateBackup(?AuthUser $authUser): bool
+    {
+        if (! $authUser) {
+            return false;
+        }
+
+        if (method_exists($authUser, 'hasRole') && $authUser->hasRole('super_admin')) {
+            return true;
+        }
+
+        if (! self::canFullyUpdate($authUser)) {
+            return false;
+        }
+
+        if (method_exists($authUser, 'accessibleBrandIds')) {
+            return ! empty($authUser->accessibleBrandIds());
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the user can view/restore PriceEntry snapshot backups (optionally checking a specific backup).
+     * Non-super-admins require full update + restore permissions AND strict brand scope containment.
+     */
+    public static function canRestoreBackup(?AuthUser $authUser, ?PriceEntryBackup $backup = null): bool
+    {
+        if (! $authUser) {
+            return false;
+        }
+
+        if (method_exists($authUser, 'hasRole') && $authUser->hasRole('super_admin')) {
+            return true;
+        }
+
+        if (! self::canFullyUpdate($authUser)) {
+            return false;
+        }
+
+        if (! ($authUser->can('Restore:PriceEntry') || $authUser->can('RestoreAny:PriceEntry'))) {
+            return false;
+        }
+
+        $accessible = method_exists($authUser, 'accessibleBrandIds')
+            ? array_values(array_unique(array_map('intval', $authUser->accessibleBrandIds())))
+            : [];
+
+        if (empty($accessible)) {
+            return false;
+        }
+
+        if ($backup === null) {
+            return true;
+        }
+
+        // Full-catalog snapshots may include STOP rows or other brands -> super_admin only
+        $scopeIds = $backup->normalizedScopeBrandIds();
+        if ($scopeIds === null || empty($scopeIds)) {
+            return false;
+        }
+
+        return empty(array_diff($scopeIds, $accessible));
     }
 
     public function viewAny(AuthUser $authUser): bool
