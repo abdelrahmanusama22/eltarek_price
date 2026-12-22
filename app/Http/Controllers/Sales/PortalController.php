@@ -120,23 +120,10 @@ class PortalController extends Controller
 
 
     /**
-     * Show all active special offers for the assigned brands.
+     * Show all active special offers with real-time tokenized search & quick filter chips.
      */
     public function offers()
     {
-        $priceEntries = \App\Models\PriceEntry::whereNotNull('offers')
-            ->where('offers', '!=', '[]')
-            ->whereIn('hold_status', ['NO', 'Wishing List'])
-            ->with(['car', 'brand'])
-            ->get()
-            ->filter(function ($entry) {
-                // Filter down to entries that have at least one active offer
-                $activeOffers = array_filter($entry->offers ?? [], function ($offer) {
-                    return isset($offer['is_active']) && $offer['is_active'] == true;
-                });
-                return count($activeOffers) > 0;
-            });
-
-        return view('sales.portal.offers', compact('priceEntries'));
+        return view('sales.portal.offers');
     }
 }
