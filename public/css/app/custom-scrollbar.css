@@ -515,3 +515,644 @@
     flex-shrink: 0;
     display: inline-block;
 }
+
+/* ==========================================================================
+   Vehicle Reservations — Admin Details, Pricing Snapshot & Audit Modal
+   ========================================================================== */
+
+.vr-modal-root {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    text-align: start;
+    color: #111827;
+}
+
+.dark .vr-modal-root {
+    color: #f3f4f6;
+}
+
+.vr-modal-header-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    border: 1px solid #e5e7eb;
+    background-color: #f9fafb;
+}
+
+.dark .vr-modal-header-strip {
+    border-color: rgba(255, 255, 255, 0.1);
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+.vr-modal-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.vr-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.65rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.25;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.vr-badge-id {
+    background-color: #f3f4f6;
+    border-color: #d1d5db;
+    color: #374151;
+    font-variant-numeric: tabular-nums;
+}
+
+.dark .vr-badge-id {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: #e5e7eb;
+}
+
+.vr-badge-warning {
+    background-color: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.38);
+    color: #b45309;
+}
+
+.dark .vr-badge-warning {
+    background-color: rgba(245, 158, 11, 0.18);
+    border-color: rgba(251, 191, 36, 0.4);
+    color: #fbbf24;
+}
+
+.vr-badge-info {
+    background-color: rgba(59, 130, 246, 0.12);
+    border-color: rgba(59, 130, 246, 0.35);
+    color: #1d4ed8;
+}
+
+.dark .vr-badge-info {
+    background-color: rgba(59, 130, 246, 0.18);
+    border-color: rgba(96, 165, 250, 0.4);
+    color: #93c5fd;
+}
+
+.vr-badge-success {
+    background-color: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.35);
+    color: #047857;
+}
+
+.dark .vr-badge-success {
+    background-color: rgba(16, 185, 129, 0.18);
+    border-color: rgba(52, 211, 153, 0.4);
+    color: #6ee7b7;
+}
+
+.vr-badge-danger {
+    background-color: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.35);
+    color: #b91c1c;
+}
+
+.dark .vr-badge-danger {
+    background-color: rgba(239, 68, 68, 0.2);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fca5a5;
+}
+
+.vr-badge-gray {
+    background-color: rgba(107, 114, 128, 0.12);
+    border-color: rgba(107, 114, 128, 0.28);
+    color: #374151;
+}
+
+.dark .vr-badge-gray {
+    background-color: rgba(156, 163, 175, 0.14);
+    border-color: rgba(156, 163, 175, 0.28);
+    color: #d1d5db;
+}
+
+.vr-modal-meta-time {
+    font-size: 0.75rem;
+    color: #6b7280;
+    font-variant-numeric: tabular-nums;
+}
+
+.dark .vr-modal-meta-time {
+    color: #9ca3af;
+}
+
+.vr-modal-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.875rem;
+}
+
+@media (min-width: 768px) {
+    .vr-modal-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.vr-card {
+    border-radius: 0.875rem;
+    border: 1px solid #e5e7eb;
+    background-color: #ffffff;
+    overflow: hidden;
+}
+
+.dark .vr-card {
+    border-color: rgba(255, 255, 255, 0.1);
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+.vr-card-pricing {
+    border-color: rgba(245, 158, 11, 0.35);
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.05) 0%, #ffffff 100%);
+}
+
+.dark .vr-card-pricing {
+    border-color: rgba(251, 191, 36, 0.28);
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
+}
+
+.vr-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #f3f4f6;
+    background-color: #f9fafb;
+}
+
+.dark .vr-card-head {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+.vr-card-title {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #111827;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.dark .vr-card-title {
+    color: #f9fafb;
+}
+
+.vr-card-body {
+    padding: 0.875rem 1rem;
+}
+
+.vr-kv-list {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+}
+
+.vr-kv-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px dashed #f3f4f6;
+    font-size: 0.8125rem;
+}
+
+.dark .vr-kv-row {
+    border-bottom-color: rgba(255, 255, 255, 0.07);
+}
+
+.vr-kv-row:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.vr-kv-label {
+    margin: 0;
+    color: #6b7280;
+    font-weight: 500;
+    text-align: start;
+}
+
+.dark .vr-kv-label {
+    color: #9ca3af;
+}
+
+.vr-kv-value {
+    margin: 0;
+    color: #111827;
+    font-weight: 600;
+    text-align: end;
+    max-width: 100%;
+    word-break: break-word;
+}
+
+.dark .vr-kv-value {
+    color: #f3f4f6;
+}
+
+.vr-money {
+    font-variant-numeric: tabular-nums;
+    direction: ltr;
+    unicode-bidi: isolate;
+    white-space: nowrap;
+}
+
+.vr-offer-highlight {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.625rem;
+    background-color: rgba(99, 102, 241, 0.08);
+    border: 1px solid rgba(99, 102, 241, 0.25);
+}
+
+.dark .vr-offer-highlight {
+    background-color: rgba(129, 140, 248, 0.14);
+    border-color: rgba(129, 140, 248, 0.35);
+}
+
+.vr-offer-highlight .vr-kv-label,
+.vr-offer-highlight .vr-kv-value {
+    color: #4338ca;
+    font-weight: 700;
+}
+
+.dark .vr-offer-highlight .vr-kv-label,
+.dark .vr-offer-highlight .vr-kv-value {
+    color: #c7d2fe;
+}
+
+.vr-final-price-row {
+    margin-top: 0.25rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: 0.625rem;
+    background-color: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.dark .vr-final-price-row {
+    background-color: rgba(245, 158, 11, 0.16);
+    border-color: rgba(251, 191, 36, 0.38);
+}
+
+.vr-final-price-label {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #92400e;
+}
+
+.dark .vr-final-price-label {
+    color: #fde68a;
+}
+
+.vr-final-price-value {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #b45309;
+    font-variant-numeric: tabular-nums;
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+
+.dark .vr-final-price-value {
+    color: #fbbf24;
+}
+
+.vr-color-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.vr-color-swatch {
+    width: 0.85rem;
+    height: 0.85rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(156, 163, 175, 0.65);
+    flex-shrink: 0;
+    display: inline-block;
+}
+
+.vr-notes-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+}
+
+@media (min-width: 768px) {
+    .vr-notes-grid.has-two {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.vr-note-box {
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    border: 1px solid #e5e7eb;
+    background-color: #f9fafb;
+    font-size: 0.8125rem;
+}
+
+.dark .vr-note-box {
+    border-color: rgba(255, 255, 255, 0.1);
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+.vr-note-box-danger {
+    border-color: rgba(239, 68, 68, 0.35);
+    background-color: rgba(239, 68, 68, 0.06);
+}
+
+.dark .vr-note-box-danger {
+    border-color: rgba(248, 113, 113, 0.35);
+    background-color: rgba(239, 68, 68, 0.12);
+}
+
+.vr-note-title {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+    color: #4b5563;
+}
+
+.dark .vr-note-title {
+    color: #d1d5db;
+}
+
+.vr-note-box-danger .vr-note-title {
+    color: #b91c1c;
+}
+
+.dark .vr-note-box-danger .vr-note-title {
+    color: #fca5a5;
+}
+
+.vr-action-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.vr-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    border: 1px solid #d1d5db;
+    background-color: #ffffff;
+    color: #1f2937;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.vr-btn:hover {
+    background-color: #f3f4f6;
+}
+
+.dark .vr-btn {
+    border-color: rgba(255, 255, 255, 0.14);
+    background-color: rgba(255, 255, 255, 0.06);
+    color: #f3f4f6;
+}
+
+.dark .vr-btn:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.vr-btn-primary {
+    border-color: #d97706;
+    background-color: #d97706;
+    color: #ffffff;
+}
+
+.vr-btn-primary:hover {
+    background-color: #b45309;
+}
+
+.dark .vr-btn-primary {
+    border-color: #f59e0b;
+    background-color: #d97706;
+    color: #ffffff;
+}
+
+.dark .vr-btn-primary:hover {
+    background-color: #f59e0b;
+}
+
+.vr-form-frame {
+    border-radius: 0.75rem;
+    border: 1px dashed #d1d5db;
+    background-color: #f9fafb;
+    padding: 0.875rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.dark .vr-form-frame {
+    border-color: rgba(255, 255, 255, 0.15);
+    background-color: rgba(0, 0, 0, 0.25);
+}
+
+.vr-form-thumb {
+    max-height: 15rem;
+    max-width: 100%;
+    border-radius: 0.5rem;
+    object-fit: contain;
+    cursor: zoom-in;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.vr-form-pdf-box {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.625rem 0.75rem;
+    border-radius: 0.625rem;
+    background-color: #ffffff;
+    border: 1px solid #e5e7eb;
+}
+
+.dark .vr-form-pdf-box {
+    background-color: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.vr-lightbox-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background-color: rgba(0, 0, 0, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+}
+
+.vr-lightbox-inner {
+    position: relative;
+    max-width: 92vw;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.vr-lightbox-img {
+    max-width: 90vw;
+    max-height: 82vh;
+    border-radius: 0.75rem;
+    object-fit: contain;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+/* Vertical Audit Timeline (RTL & LTR Safe via logical properties) */
+.vr-timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+}
+
+.vr-timeline::before {
+    content: '';
+    position: absolute;
+    top: 0.45rem;
+    bottom: 0.45rem;
+    inset-inline-start: 0.4375rem;
+    width: 2px;
+    background-color: #e5e7eb;
+}
+
+.dark .vr-timeline::before {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.vr-timeline-item {
+    position: relative;
+    padding-inline-start: 1.75rem;
+}
+
+.vr-timeline-dot {
+    position: absolute;
+    top: 0.35rem;
+    inset-inline-start: 0.125rem;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 9999px;
+    border: 2px solid #ffffff;
+    background-color: #9ca3af;
+}
+
+.dark .vr-timeline-dot {
+    border-color: #18181b;
+}
+
+.vr-timeline-dot.is-success { background-color: #10b981; }
+.vr-timeline-dot.is-warning { background-color: #f59e0b; }
+.vr-timeline-dot.is-info    { background-color: #3b82f6; }
+.vr-timeline-dot.is-danger  { background-color: #ef4444; }
+
+.vr-timeline-card {
+    padding: 0.625rem 0.875rem;
+    border-radius: 0.625rem;
+    border: 1px solid #f3f4f6;
+    background-color: #f9fafb;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.dark .vr-timeline-card {
+    border-color: rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+.vr-timeline-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.vr-timeline-title {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #111827;
+}
+
+.dark .vr-timeline-title {
+    color: #f9fafb;
+}
+
+.vr-timeline-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    color: #6b7280;
+}
+
+.dark .vr-timeline-meta {
+    color: #9ca3af;
+}
+
+.vr-timeline-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.45rem;
+    border-radius: 0.375rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    background-color: #e5e7eb;
+    color: #374151;
+    font-variant-numeric: tabular-nums;
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+
+.dark .vr-timeline-chip {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #e5e7eb;
+}

@@ -4,13 +4,44 @@ namespace App\Livewire\Sales;
 
 use App\Models\Car;
 use App\Models\PriceEntry;
+use App\Models\SalesUser;
+use App\Models\VehicleReservation;
+use App\Services\VehicleReservationService;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 class CarPriceDetail extends Component
 {
+    use WithFileUploads;
+
+    public const MODE_HOLD = 'hold';
+    public const MODE_DIRECT_BOOKING = 'direct_booking';
+
     public ?int $carId = null;
 
     public ?int $priceEntryId = null;
+
+    // Color Hold / Direct Booking Modal State
+    public bool $showHoldModal = false;
+
+    public string $modalMode = self::MODE_HOLD;
+
+    public ?string $selectedColorKey = null;
+
+    public string $paymentType = VehicleReservation::PAYMENT_CASH;
+
+    public ?string $selectedOfferId = null;
+
+    public string $holdNotes = '';
+
+    /** @var mixed */
+    public $bookingFormFile = null;
+
+    public ?string $holdSuccessMessage = null;
+
+    public ?int $lastReservationId = null;
 
     public function mount(?int $car = null, ?int $priceEntry = null): void
     {
@@ -30,7 +61,204 @@ class CarPriceDetail extends Component
         }
     }
 
-    public function render()
+    public function openHoldModal(string $colorKey): void
+    {
+        $this->openReservationModal($colorKey, self::MODE_HOLD);
+    }
+
+    public function openDirectBookingModal(string $colorKey): void
+    {
+        $this->openReservationModal($colorKey, self::MODE_DIRECT_BOOKING);
+    }
+
+    private function openReservationModal(string $colorKey, string $mode): void
+    {
+        $this->resetErrorBag();
+        $this->holdSuccessMessage = null;
+
+        $entry = $this->resolveCurrentPriceEntry();
+        if (! $entry || (string) $entry->hold_status !== 'NO') {
+            $this->addError('holdModal', __('sales.reservations.errors.vehicle_not_available'));
+            return;
+        }
+
+        $service = app(VehicleReservationService::class);
+        $colors = $service->normalizedColorsForEntry($entry);
+        $matched = collect($colors)->firstWhere('color_key', $colorKey);
+
+        if (! $matched || (int) ($matched['stock_count'] ?? 0) <= 0) {
+            $this->addError('holdModal', __('sales.reservations.errors.out_of_stock'));
+            return;
+        }
+
+        $this->modalMode = $mode;
+        $this->selectedColorKey = $colorKey;
+        $this->paymentType = VehicleReservation::PAYMENT_CASH;
+        $this->selectedOfferId = null;
+        $this->holdNotes = '';
+        $this->bookingFormFile = null;
+        $this->showHoldModal = true;
+    }
+
+    public function closeHoldModal(): void
+    {
+        $this->showHoldModal = false;
+        $this->modalMode = self::MODE_HOLD;
+        $this->selectedColorKey = null;
+        $this->paymentType = VehicleReservation::PAYMENT_CASH;
+        $this->selectedOfferId = null;
+        $this->holdNotes = '';
+        $this->bookingFormFile = null;
+        $this->resetErrorBag();
+    }
+
+    public function updatedPaymentType(string $value): void
+    {
+        if ($value === VehicleReservation::PAYMENT_CASH) {
+            $this->selectedOfferId = null;
+        }
+        $this->resetErrorBag('selectedOfferId');
+    }
+
+    /**
+     * Dynamically binds Echo private-channel listeners for live stock updates when broadcasting is enabled.
+     *
+     * @return array<string, string>
+     */
+    public function getListeners(): array
+    {
+        $broadcaster = (string) config('broadcasting.default', 'null');
+        if (in_array($broadcaster, ['', 'null', 'log'], true)) {
+            return [];
+        }
+
+        $entryId = $this->priceEntryId ?? $this->resolveCurrentPriceEntry()?->id;
+        if (! $entryId) {
+            return [];
+        }
+
+        return [
+            "echo-private:sales.price-entry.{$entryId},.reservation.created"        => 'refreshLiveStock',
+            "echo-private:sales.price-entry.{$entryId},.reservation.status-changed" => 'refreshLiveStock',
+        ];
+    }
+
+    public function refreshLiveStock(): void
+    {
+        // Livewire re-render fetches fresh PriceEntry stock counts; paused while modal is open.
+    }
+
+    public function submitHold(VehicleReservationService $service): void
+    {
+        if ($this->modalMode === self::MODE_DIRECT_BOOKING) {
+            $this->submitDirectBooking($service);
+            return;
+        }
+
+        /** @var SalesUser|null $salesUser */
+        $salesUser = Auth::guard('sales')->user();
+        abort_unless($salesUser !== null && $salesUser->is_approved, 403);
+
+        $entry = $this->resolveCurrentPriceEntry();
+        if (! $entry) {
+            abort(404);
+        }
+
+        $this->validate(
+            [
+                'selectedColorKey' => ['required', 'string'],
+                'paymentType'      => ['required', Rule::in([VehicleReservation::PAYMENT_CASH, VehicleReservation::PAYMENT_INSTALLMENT])],
+                'selectedOfferId'  => [
+                    Rule::requiredIf(fn (): bool => $this->paymentType === VehicleReservation::PAYMENT_INSTALLMENT),
+                    'nullable',
+                    'string',
+                    'max:191',
+                ],
+                'holdNotes'        => ['nullable', 'string', 'max:1000'],
+            ],
+            [
+                'paymentType.required'     => __('sales.reservations.errors.invalid_payment_type'),
+                'paymentType.in'           => __('sales.reservations.errors.invalid_payment_type'),
+                'selectedOfferId.required' => __('sales.reservations.errors.offer_required'),
+                'holdNotes.max'            => __('sales.reservations.errors.notes_max'),
+            ]
+        );
+
+        $reservation = $service->createHold(
+            salesRep: $salesUser,
+            priceEntryId: $entry->id,
+            colorKey: (string) $this->selectedColorKey,
+            paymentType: $this->paymentType,
+            selectedOfferId: filled($this->selectedOfferId) ? $this->selectedOfferId : null,
+            notes: $this->holdNotes,
+        );
+
+        $this->lastReservationId = $reservation->id;
+        $this->holdSuccessMessage = __('sales.reservations.hold_created_banner', [
+            'id'    => $reservation->id,
+            'color' => $reservation->color_name,
+            'price' => number_format((float) $reservation->final_price_snapshot, 2),
+        ]);
+
+        $this->closeHoldModal();
+    }
+
+    public function submitDirectBooking(VehicleReservationService $service): void
+    {
+        /** @var SalesUser|null $salesUser */
+        $salesUser = Auth::guard('sales')->user();
+        abort_unless($salesUser !== null && $salesUser->is_approved, 403);
+
+        $entry = $this->resolveCurrentPriceEntry();
+        if (! $entry) {
+            abort(404);
+        }
+
+        $this->validate(
+            [
+                'selectedColorKey' => ['required', 'string'],
+                'paymentType'      => ['required', Rule::in([VehicleReservation::PAYMENT_CASH, VehicleReservation::PAYMENT_INSTALLMENT])],
+                'selectedOfferId'  => ['nullable', 'string', 'max:191'],
+                'bookingFormFile'  => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
+                'holdNotes'        => ['nullable', 'string', 'max:1000'],
+            ],
+            [
+                'paymentType.required'     => __('sales.reservations.errors.invalid_payment_type'),
+                'paymentType.in'           => __('sales.reservations.errors.invalid_payment_type'),
+                'bookingFormFile.required' => __('sales.reservations.errors.booking_form_required'),
+                'bookingFormFile.mimes'    => __('sales.reservations.errors.booking_form_mimes'),
+                'bookingFormFile.max'      => __('sales.reservations.errors.booking_form_max'),
+                'holdNotes.max'            => __('sales.reservations.errors.notes_max'),
+            ]
+        );
+
+        $storedPath = $this->bookingFormFile->store(
+            'reservation-booking-forms/' . $salesUser->id,
+            'local'
+        );
+
+        $reservation = $service->createDirectBooking(
+            salesRep: $salesUser,
+            priceEntryId: $entry->id,
+            colorKey: (string) $this->selectedColorKey,
+            paymentType: $this->paymentType,
+            bookingFormPath: $storedPath,
+            bookingFormOriginalName: $this->bookingFormFile->getClientOriginalName(),
+            selectedOfferId: filled($this->selectedOfferId) ? $this->selectedOfferId : null,
+            notes: $this->holdNotes,
+        );
+
+        $this->lastReservationId = $reservation->id;
+        $this->holdSuccessMessage = __('sales.reservations.direct_booking_created_banner', [
+            'id'    => $reservation->id,
+            'color' => $reservation->color_name,
+            'price' => number_format((float) $reservation->final_price_snapshot, 2),
+        ]);
+
+        $this->closeHoldModal();
+    }
+
+    private function resolveCarAndEntry(): ?Car
     {
         $car = null;
 
@@ -72,6 +300,18 @@ class CarPriceDetail extends Component
             }
         }
 
+        return $car;
+    }
+
+    private function resolveCurrentPriceEntry(): ?PriceEntry
+    {
+        return $this->resolveCarAndEntry()?->priceEntry;
+    }
+
+    public function render()
+    {
+        $car = $this->resolveCarAndEntry();
+
         if (! $car) {
             abort(404);
         }
@@ -91,10 +331,47 @@ class CarPriceDetail extends Component
         }
 
         $portalSettings = \App\Models\SystemSetting::getSalesPortalSettings();
+        $service = app(VehicleReservationService::class);
+
+        $normalizedColors = $car->priceEntry ? $service->normalizedColorsForEntry($car->priceEntry) : [];
+        $activeOffers = $car->priceEntry ? $service->activeOffersForEntry($car->priceEntry) : [];
+        $cashEligibleOffers = array_values(array_filter(
+            $activeOffers,
+            static fn (array $offer): bool => (bool) ($offer['allow_cash'] ?? false)
+        ));
+        $visibleModalOffers = $this->paymentType === VehicleReservation::PAYMENT_INSTALLMENT
+            ? $activeOffers
+            : $cashEligibleOffers;
+
+        $canInitiateHold = $car->priceEntry !== null && (string) ($car->priceEntry->hold_status ?? 'NO') === 'NO';
+
+        $selectedColor = $this->selectedColorKey !== null
+            ? collect($normalizedColors)->firstWhere('color_key', $this->selectedColorKey)
+            : null;
+
+        $selectedOffer = filled($this->selectedOfferId)
+            ? collect($visibleModalOffers)->firstWhere('id', $this->selectedOfferId)
+            : null;
+
+        $previewOfferPrice = ($car->priceEntry && is_array($selectedOffer))
+            ? $service->calculateOfferPriceSnapshot($car->priceEntry, $selectedOffer)
+            : null;
+
+        $previewFinalPrice = ($car->priceEntry && is_array($selectedColor))
+            ? $service->calculateFinalPriceSnapshot($car->priceEntry, $selectedColor, $this->paymentType, $selectedOffer)
+            : null;
 
         return view('livewire.sales.car-price-detail', [
-            'car'            => $car,
-            'portalSettings' => $portalSettings,
+            'car'                => $car,
+            'portalSettings'     => $portalSettings,
+            'normalizedColors'   => $normalizedColors,
+            'activeOffers'       => $activeOffers,
+            'visibleModalOffers' => $visibleModalOffers,
+            'canInitiateHold'    => $canInitiateHold,
+            'selectedColor'      => $selectedColor,
+            'selectedOffer'      => $selectedOffer,
+            'previewOfferPrice'  => $previewOfferPrice,
+            'previewFinalPrice'  => $previewFinalPrice,
         ])->layout('layouts.sales');
     }
 }

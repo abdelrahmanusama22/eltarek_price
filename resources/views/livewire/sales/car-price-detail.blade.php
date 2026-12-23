@@ -1,4 +1,4 @@
-<div wire:poll.5s>
+<div @if(! $showHoldModal) wire:poll.15s="refreshLiveStock" @endif>
     <!-- Breadcrumbs -->
     <nav class="flex mb-8 text-sm font-medium text-gray-500 overflow-x-auto whitespace-nowrap pb-2">
         <ol class="inline-flex items-center gap-2">
@@ -177,22 +177,54 @@
                 </div>
 
                 <!-- Available Colors -->
-                @if(is_array($car->priceEntry->available_colors) && count($car->priceEntry->available_colors) > 0)
+                @if(count($normalizedColors) > 0)
                 <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                    <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+                    <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50 flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
                             <svg class="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
                             </svg>
                             {{ __('sales.detail.available_colors') }}
                         </h2>
+                        @if($canInitiateHold)
+                            <span class="text-xs font-medium text-gray-500">
+                                {{ __('sales.reservations.hold_hint') }}
+                            </span>
+                        @endif
                     </div>
+
+                    @if($holdSuccessMessage)
+                        <div class="mx-6 mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900 flex flex-wrap items-center justify-between gap-3" role="status">
+                            <div class="flex items-center gap-2.5 text-sm font-bold">
+                                <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <span>{{ $holdSuccessMessage }}</span>
+                            </div>
+                            <a
+                                href="{{ route('sales.profile') }}#reservations"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors"
+                            >
+                                {{ __('sales.reservations.go_to_my_reservations') }}
+                            </a>
+                        </div>
+                    @endif
+
+                    @error('holdModal')
+                        <div class="mx-6 mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-800 text-sm font-semibold" role="alert">
+                            {{ $message }}
+                        </div>
+                    @enderror
+
                     <div class="p-6">
                         <div class="flex flex-wrap gap-4">
-                            @foreach($car->priceEntry->available_colors as $color)
+                            @foreach($normalizedColors as $color)
+                                @php
+                                    $stockCount = (int) ($color['stock_count'] ?? 0);
+                                @endphp
                                 <div class="flex flex-col gap-2">
-                                    <div class="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-full py-1.5 px-3 w-fit">
-                                        <span class="w-4 h-4 rounded-full border border-gray-300 shadow-sm" style="background-color: {{ $color['color_code'] ?? '#FFFFFF' }}"></span>
+                                    <div class="flex flex-wrap items-center gap-2 bg-gray-50 border border-gray-200 rounded-2xl py-2 px-3 w-fit">
+                                        <span class="w-4 h-4 rounded-full border border-gray-300 shadow-sm shrink-0" style="background-color: {{ $color['color_code'] ?? '#FFFFFF' }}"></span>
                                         <span class="text-sm font-medium text-gray-700">
                                             {{ $color['color_name'] ?? __('sales.detail.unknown') }}
                                             @if(!empty($color['interior_color']))
@@ -201,9 +233,9 @@
                                             @if(!empty($color['roof_color']))
                                                 <span class="text-xs font-normal text-amber-800 bg-amber-100/70 px-1.5 py-0.5 rounded border border-amber-200">{{ __('sales.detail.roof_label', ['value' => $color['roof_color']]) }}</span>
                                             @endif
-                                            @if(isset($color['stock_count']) && $color['stock_count'] !== null)
-                                                <span class="text-xs font-normal text-blue-800 bg-blue-100/70 px-1.5 py-0.5 rounded border border-blue-200">{{ __('sales.detail.qty_label', ['value' => $color['stock_count']]) }}</span>
-                                            @endif
+                                            <span class="text-xs font-semibold px-1.5 py-0.5 rounded border {{ $stockCount > 0 ? 'text-blue-800 bg-blue-100/70 border-blue-200' : 'text-gray-500 bg-gray-100 border-gray-200' }}">
+                                                {{ __('sales.detail.qty_label', ['value' => $stockCount]) }}
+                                            </span>
                                         </span>
                                         @if(isset($color['additional_price']) && floatval($color['additional_price']) != 0)
                                             @if($car->priceEntry->hold_status !== 'Wishing List')
@@ -212,6 +244,37 @@
                                                 @else
                                                     <span class="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full border border-red-100" dir="ltr">{{ number_format($color['additional_price']) }} {{ __('sales.currency') }}</span>
                                                 @endif
+                                            @endif
+                                        @endif
+
+                                        @if($canInitiateHold)
+                                            @if($stockCount > 0)
+                                                <div class="inline-flex items-center gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        wire:click="openHoldModal('{{ $color['color_key'] }}')"
+                                                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                                                    >
+                                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                        </svg>
+                                                        <span>{{ __('sales.reservations.hold_btn') }}</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        wire:click="openDirectBookingModal('{{ $color['color_key'] }}')"
+                                                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                                                    >
+                                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                        </svg>
+                                                        <span>{{ __('sales.reservations.book_now_btn') }}</span>
+                                                    </button>
+                                                </div>
+                                            @else
+                                                <span class="inline-flex items-center px-2.5 py-1 rounded-xl bg-gray-200 text-gray-500 text-xs font-semibold">
+                                                    {{ __('sales.reservations.out_of_stock_badge') }}
+                                                </span>
                                             @endif
                                         @endif
                                     </div>
@@ -386,6 +449,224 @@
                 </div>
                 @endif
 
+            </div>
+        </div>
+    @endif
+
+    <!-- Color Hold / Direct Booking Reservation Modal -->
+    @if($showHoldModal && $selectedColor && $car->priceEntry)
+        @php
+            $isDirectBooking = $modalMode === \App\Livewire\Sales\CarPriceDetail::MODE_DIRECT_BOOKING;
+            $offerIsRequired = ! $isDirectBooking && $paymentType === \App\Models\VehicleReservation::PAYMENT_INSTALLMENT;
+        @endphp
+        <div
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-950/60 backdrop-blur-xs overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hold-modal-title"
+        >
+            <div class="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-lg overflow-hidden my-auto">
+                <div class="{{ $isDirectBooking ? 'bg-primary' : 'bg-amber-600' }} px-6 py-4 flex items-center justify-between gap-3">
+                    <div>
+                        <h3 id="hold-modal-title" class="text-lg font-bold text-white">
+                            {{ $isDirectBooking ? __('sales.reservations.direct_booking_modal_title') : __('sales.reservations.modal_title') }}
+                        </h3>
+                        <p class="text-xs text-white/90 mt-0.5">
+                            {{ $car->brand?->name }} {{ $car->model_name }} {{ $car->year }}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        wire:click="closeHoldModal"
+                        class="text-white/80 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+                        aria-label="{{ __('sales.reservations.cancel_btn') }}"
+                    >
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <form wire:submit="{{ $isDirectBooking ? 'submitDirectBooking' : 'submitHold' }}" class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                    <!-- Selected Color Summary -->
+                    <div class="flex items-center justify-between gap-3 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-6 h-6 rounded-full border border-gray-300 shadow-xs shrink-0" style="background-color: {{ $selectedColor['color_code'] ?? '#FFFFFF' }}"></span>
+                            <div class="min-w-0">
+                                <p class="text-sm font-bold text-gray-900 truncate">{{ $selectedColor['color_name'] ?? __('sales.detail.unknown') }}</p>
+                                @if(!empty($selectedColor['interior_color']) || !empty($selectedColor['roof_color']))
+                                    <p class="text-xs text-gray-500 truncate">
+                                        {{ implode(' · ', array_filter([$selectedColor['interior_color'] ?? null, !empty($selectedColor['roof_color']) ? __('sales.detail.roof_label', ['value' => $selectedColor['roof_color']]) : null])) }}
+                                    </p>
+                                @endif
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold text-blue-800 bg-blue-100 px-2.5 py-1 rounded-full shrink-0">
+                            {{ __('sales.detail.qty_label', ['value' => $selectedColor['stock_count']]) }}
+                        </span>
+                    </div>
+
+                    <!-- Payment Type -->
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            {{ __('sales.reservations.payment_type_label') }} <span class="text-primary">*</span>
+                        </label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <label class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border text-sm font-bold cursor-pointer transition-all {{ $paymentType === \App\Models\VehicleReservation::PAYMENT_CASH ? 'border-primary bg-red-50 text-primary ring-2 ring-primary/20' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50' }}">
+                                <input type="radio" wire:model.live="paymentType" value="{{ \App\Models\VehicleReservation::PAYMENT_CASH }}" class="sr-only" />
+                                <span>{{ __('sales.reservations.payment_types.cash') }}</span>
+                            </label>
+                            <label class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border text-sm font-bold cursor-pointer transition-all {{ $paymentType === \App\Models\VehicleReservation::PAYMENT_INSTALLMENT ? 'border-primary bg-red-50 text-primary ring-2 ring-primary/20' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50' }}">
+                                <input type="radio" wire:model.live="paymentType" value="{{ \App\Models\VehicleReservation::PAYMENT_INSTALLMENT }}" class="sr-only" />
+                                <span>{{ __('sales.reservations.payment_types.installment') }}</span>
+                            </label>
+                        </div>
+                        @error('paymentType')
+                            <p class="mt-1.5 text-xs font-semibold text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- Special Offer Selector (hidden on Cash unless explicit cash-only offer exists; shown on Installment) -->
+                    @if(count($visibleModalOffers) > 0 || $offerIsRequired)
+                        <div>
+                            <label for="hold-offer-select" class="block text-sm font-semibold text-gray-700 mb-1.5">
+                                {{ $offerIsRequired ? __('sales.reservations.offer_label') : __('sales.reservations.offer_optional_label') }}
+                                @if($offerIsRequired)
+                                    <span class="text-primary">*</span>
+                                @endif
+                            </label>
+                            @if(count($visibleModalOffers) > 0)
+                                <select
+                                    id="hold-offer-select"
+                                    wire:model.live="selectedOfferId"
+                                    @if($offerIsRequired) required @endif
+                                    class="w-full rounded-xl border @error('selectedOfferId') border-red-400 bg-red-50/30 @else border-gray-300 @enderror px-4 py-2.5 text-sm font-medium text-gray-900 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                                >
+                                    <option value="">
+                                        {{ $offerIsRequired ? __('sales.reservations.select_offer_placeholder') : __('sales.reservations.no_offer_option') }}
+                                    </option>
+                                    @foreach($visibleModalOffers as $offer)
+                                        <option value="{{ $offer['id'] }}">
+                                            {{ $offer['title'] ?? __('sales.detail.special_offer_default') }} — {{ number_format((float) $offer['calculated_price'], 2) }} {{ __('sales.currency') }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            @else
+                                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800">
+                                    {{ __('sales.reservations.no_active_offers_for_installment') }}
+                                </div>
+                            @endif
+                            @error('selectedOfferId')
+                                <p class="mt-1.5 text-xs font-semibold text-red-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    @endif
+
+                    <!-- Booking Form Upload (Required for Direct Booking) -->
+                    @if($isDirectBooking)
+                        <div>
+                            <label for="direct-booking-form-file" class="block text-sm font-semibold text-gray-700 mb-1.5">
+                                {{ __('sales.reservations.booking_form_file_label') }} <span class="text-primary">*</span>
+                            </label>
+                            <input
+                                id="direct-booking-form-file"
+                                type="file"
+                                wire:model="bookingFormFile"
+                                accept=".jpg,.jpeg,.png,.webp,.pdf"
+                                required
+                                class="block w-full text-sm text-gray-700 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-red-50 file:text-primary hover:file:bg-red-100 border @error('bookingFormFile') border-red-400 bg-red-50/30 @else border-gray-300 @enderror rounded-xl p-2"
+                            />
+                            <p class="text-[11px] text-gray-500 mt-1.5">{{ __('sales.reservations.booking_form_hint') }}</p>
+                            @error('bookingFormFile')
+                                <p class="mt-1.5 text-xs font-semibold text-red-600">{{ $message }}</p>
+                            @enderror
+                            <div wire:loading wire:target="bookingFormFile" class="mt-2 text-xs font-semibold text-blue-600">
+                                {{ __('sales.reservations.uploading_file') }}
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- Locked Price Snapshot Preview -->
+                    <div class="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-2 text-sm">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wide text-gray-500">{{ __('sales.reservations.locked_price_snapshot') }}</span>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border {{ $isDirectBooking ? 'text-blue-700 bg-blue-50 border-blue-200' : 'text-amber-700 bg-amber-50 border-amber-200' }}">
+                                {{ $isDirectBooking ? __('sales.reservations.direct_approval_badge') : __('sales.reservations.hold_24h_badge') }}
+                            </span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-gray-600">
+                            <span>{{ __('sales.detail.official_price') }}</span>
+                            <span class="font-semibold tabular-nums" dir="ltr">{{ number_format((float) $car->priceEntry->official_price, 2) }} {{ __('sales.currency') }}</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-gray-600">
+                            <span>{{ __('sales.detail.execution_price') }}</span>
+                            <span class="font-semibold tabular-nums" dir="ltr">{{ number_format((float) $car->priceEntry->execution_price, 2) }} {{ __('sales.currency') }}</span>
+                        </div>
+                        @if($previewOfferPrice !== null && $selectedOffer)
+                            <div class="flex items-center justify-between text-xs text-indigo-700 bg-indigo-50/70 px-2.5 py-1.5 rounded-lg border border-indigo-100">
+                                <span class="font-semibold truncate">{{ __('sales.reservations.locked_offer_price') }} ({{ $selectedOffer['title'] ?? '' }})</span>
+                                <span class="font-bold tabular-nums shrink-0" dir="ltr">{{ number_format($previewOfferPrice, 2) }} {{ __('sales.currency') }}</span>
+                            </div>
+                        @elseif(floatval($selectedColor['additional_price'] ?? 0) != 0)
+                            <div class="flex items-center justify-between text-xs text-gray-600">
+                                <span>{{ __('sales.reservations.color_adjustment') }}</span>
+                                <span class="font-semibold tabular-nums" dir="ltr">
+                                    {{ floatval($selectedColor['additional_price']) > 0 ? '+' : '' }}{{ number_format((float) $selectedColor['additional_price'], 2) }} {{ __('sales.currency') }}
+                                </span>
+                            </div>
+                        @endif
+                        <div class="pt-2 border-t border-gray-200 flex items-center justify-between">
+                            <span class="font-bold text-gray-900">{{ __('sales.reservations.final_locked_price') }}</span>
+                            <span class="text-lg font-extrabold text-primary tabular-nums" dir="ltr">
+                                {{ $previewFinalPrice !== null ? number_format($previewFinalPrice, 2) : '—' }} {{ __('sales.currency') }}
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-gray-500">
+                            {{ __('sales.reservations.snapshot_immutability_note') }}
+                        </p>
+                    </div>
+
+                    <!-- Optional Notes -->
+                    <div>
+                        <label for="hold-notes" class="block text-sm font-semibold text-gray-700 mb-1.5">
+                            {{ __('sales.reservations.notes_label') }}
+                        </label>
+                        <textarea
+                            id="hold-notes"
+                            rows="2"
+                            wire:model.defer="holdNotes"
+                            placeholder="{{ __('sales.reservations.notes_placeholder') }}"
+                            class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                        ></textarea>
+                        @error('holdNotes')
+                            <p class="mt-1 text-xs font-semibold text-red-600">{{ $message }}</p>
+                        @enderror
+                        @error('colorKey')
+                            <p class="mt-1 text-xs font-semibold text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div class="flex items-center justify-end gap-3 pt-2 border-t border-gray-100">
+                        <button
+                            type="button"
+                            wire:click="closeHoldModal"
+                            class="px-4 py-2.5 rounded-xl border border-gray-300 text-gray-700 hover:bg-gray-50 font-semibold text-sm transition-colors cursor-pointer"
+                        >
+                            {{ __('sales.reservations.cancel_btn') }}
+                        </button>
+                        <button
+                            type="submit"
+                            wire:loading.attr="disabled"
+                            @if($offerIsRequired && count($visibleModalOffers) === 0) disabled @endif
+                            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl {{ $isDirectBooking ? 'bg-primary hover:bg-primary-dark' : 'bg-amber-600 hover:bg-amber-700' }} text-white font-bold text-sm shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                            <span wire:loading.remove wire:target="submitHold,submitDirectBooking">
+                                {{ $isDirectBooking ? __('sales.reservations.confirm_direct_booking_btn') : __('sales.reservations.confirm_hold_btn') }}
+                            </span>
+                            <span wire:loading wire:target="submitHold,submitDirectBooking">{{ __('sales.reservations.submitting') }}</span>
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     @endif

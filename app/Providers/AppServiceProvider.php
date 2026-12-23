@@ -48,6 +48,7 @@ class AppServiceProvider extends ServiceProvider
 
         \Illuminate\Support\Facades\URL::forceRootUrl(config('app.url'));
         Gate::policy(\Spatie\Activitylog\Models\Activity::class, \App\Policies\ActivityPolicy::class);
+        Gate::policy(\App\Models\VehicleReservation::class, \App\Policies\VehicleReservationPolicy::class);
 
         // Register the Pricing Engine & Bulk Offer Observers.
         PriceEntry::observe(PriceEntryObserver::class);
