@@ -6,6 +6,7 @@ use App\Models\PriceEntry;
 use App\Models\SalesUser;
 use App\Notifications\VehiclePriceUpdatedNotification;
 use App\Policies\PriceEntryPolicy;
+use App\Services\VehicleReservationService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -68,6 +69,7 @@ class PriceEntryObserver
                 'execution_price'   => $priceEntry->getOriginal('execution_price'),
                 'max_selling_price' => $priceEntry->getOriginal('max_selling_price'),
                 'offers'            => $this->decodeOriginalOffers($priceEntry->getOriginal('offers')),
+                'available_colors'  => $this->decodeOriginalOffers($priceEntry->getOriginal('available_colors')),
                 'hold_status'       => $priceEntry->getOriginal('hold_status'),
             ];
         }
@@ -137,6 +139,22 @@ class PriceEntryObserver
         ]);
 
         $this->dispatchSalesWebPushIfMeaningful($priceEntry, $before);
+
+        if ($before !== null) {
+            try {
+                app(VehicleReservationService::class)->noteManualStockEdit(
+                    entry: $priceEntry,
+                    oldColors: is_array($before['available_colors'] ?? null) ? $before['available_colors'] : [],
+                    newColors: is_array($priceEntry->available_colors) ? $priceEntry->available_colors : [],
+                    actor: auth()->user(),
+                );
+            } catch (\Throwable $e) {
+                Log::warning('Failed to note manual stock edit on active vehicle reservations.', [
+                    'price_entry_id' => $priceEntry->id,
+                    'error'          => $e->getMessage(),
+                ]);
+            }
+        }
     }
 
     /**

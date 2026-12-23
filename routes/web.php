@@ -16,6 +16,11 @@ Route::get('/admin/price-entries/backups/{backup}/export', [\App\Http\Controller
     ->middleware('auth:web')
     ->name('admin.price-entries.backups.export');
 
+// Admin Vehicle Reservation Booking Form Download / Preview (auth:web + brand-scoped policy)
+Route::get('/admin/reservations/{reservation}/booking-form', [\App\Http\Controllers\ReservationBookingFormController::class, 'showForAdmin'])
+    ->middleware('auth:web')
+    ->name('admin.reservations.booking-form');
+
 Route::prefix('sales')->name('sales.')->group(function () {
     // Locale Switcher (accessible for both guest auth pages and authenticated portal)
     Route::post('/locale', [\App\Http\Controllers\Sales\LocaleController::class, 'switch'])->name('locale.switch');
@@ -34,6 +39,8 @@ Route::prefix('sales')->name('sales.')->group(function () {
         Route::get('/offers', [\App\Http\Controllers\Sales\PortalController::class, 'offers'])->name('offers');
         Route::get('/cashback-calculator', \App\Livewire\Sales\CashbackCalculatorPage::class)->name('cashback-calculator');
         Route::get('/profile', \App\Livewire\Sales\Profile::class)->name('profile');
+        Route::get('/reservations/{reservation}/booking-form', [\App\Http\Controllers\ReservationBookingFormController::class, 'showForSales'])
+            ->name('reservations.booking-form');
         
         // Old step-by-step routes (kept for direct links/fallback)
         Route::get('/brand/{brand}', [\App\Http\Controllers\Sales\PortalController::class, 'showBrand'])->name('brand');
