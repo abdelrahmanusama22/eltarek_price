@@ -213,6 +213,12 @@ class VehicleReservation extends Model
             ->where('expires_at', '<=', now());
     }
 
+    /**
+     * Reuses the exact existing User / PriceEntry scoping rules:
+     * - `super_admin`: unrestricted
+     * - Users with `all_brands`: all brands where the linked PriceEntry is visible (non-STOP)
+     * - Scoped users: only reservations whose brand is in `brand_user` AND whose PriceEntry is visible (non-STOP)
+     */
     public function scopeVisibleToAdmin(Builder $query, ?User $user): Builder
     {
         if (! $user) {
@@ -223,19 +229,17 @@ class VehicleReservation extends Model
             return $query;
         }
 
-        if (method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess()) {
-            return $query;
+        if (! (method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess())) {
+            $brandIds = $user->accessibleBrandIds();
+
+            if (empty($brandIds)) {
+                return $query->whereRaw('0 = 1');
+            }
+
+            $query->whereIn($query->qualifyColumn('brand_id'), $brandIds);
         }
 
-        $brandIds = method_exists($user, 'accessibleBrandIds')
-            ? $user->accessibleBrandIds()
-            : $user->brands()->pluck('brands.id')->map(fn ($id) => (int) $id)->all();
-
-        if (empty($brandIds)) {
-            return $query->whereRaw('0 = 1');
-        }
-
-        return $query->whereIn('brand_id', $brandIds);
+        return $query->whereHas('priceEntry', fn (Builder $priceEntryQuery): Builder => $priceEntryQuery->visibleToAdmin($user));
     }
 
     public function priceEntry(): BelongsTo

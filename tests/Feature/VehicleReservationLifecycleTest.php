@@ -671,4 +671,120 @@ class VehicleReservationLifecycleTest extends TestCase
             ->assertOk()
             ->assertSee('حجوزات السيارات');
     }
+
+    public function test_existing_brand_and_stop_scoping_enforced_across_tabs_filters_actions_downloads_notifications_and_channels(): void
+    {
+        $service = app(VehicleReservationService::class);
+
+        $rA = $service->createHold(
+            $this->salesRepA,
+            $this->entryA->id,
+            VehicleReservation::buildColorKey($this->entryA->available_colors[0]),
+            VehicleReservation::PAYMENT_CASH,
+        );
+        $rB = $service->createHold(
+            $this->salesRepB,
+            $this->entryB->id,
+            VehicleReservation::buildColorKey($this->entryB->available_colors[0]),
+            VehicleReservation::PAYMENT_CASH,
+        );
+
+        // Attach a booking form to Brand B's reservation so we can test cross-brand download + approve/reject/cancel
+        Storage::disk('local')->put('reservation-booking-forms/b.pdf', '%PDF-1.4 test');
+        $service->submitBookingForm($rB, $this->salesRepB, 'reservation-booking-forms/b.pdf', 'b.pdf');
+
+        // 1. Brand A manager sees only Brand A in table, tab counts, and ExcelColumnFilter options
+        $this->actingAs($this->managerBrandA, 'web');
+
+        $scopedQuery = \App\Filament\Resources\VehicleReservationResource::getEloquentQuery();
+        $brandOptions = \App\Filament\Support\ExcelColumnFilter::distinctRelationOptions(
+            $scopedQuery,
+            'vehicle_reservations.brand_id',
+            Brand::class,
+        );
+        $modelOptions = \App\Filament\Support\ExcelColumnFilter::distinctColumnOptions(
+            $scopedQuery,
+            'vehicle_reservations.model_name_snapshot',
+        );
+
+        $this->assertArrayHasKey($this->brandA->id, $brandOptions);
+        $this->assertArrayNotHasKey($this->brandB->id, $brandOptions);
+        $this->assertArrayHasKey('MG 5 Luxury', $modelOptions);
+        $this->assertArrayNotHasKey('Tiggo 7 Pro', $modelOptions);
+
+        $component = Livewire::test(ListVehicleReservations::class)
+            ->assertCanSeeTableRecords([$rA])
+            ->assertCanNotSeeTableRecords([$rB]);
+
+        $tabs = $component->instance()->getTabs();
+        $this->assertSame(1, (int) $tabs['all']->getBadge());
+        $this->assertSame(1, (int) $tabs['on_hold']->getBadge());
+        $this->assertSame(0, (int) $tabs['pending_approval']->getBadge());
+
+        // 2. Cross-brand booking form download returns 403
+        $this->actingAs($this->managerBrandA, 'web')
+            ->get(route('admin.reservations.booking-form', $rB))
+            ->assertForbidden();
+
+        // 3. Cross-brand approve & reject throw AuthorizationException
+        foreach (['approveBooking', 'rejectBooking'] as $method) {
+            try {
+                $service->{$method}($rB->fresh(), $this->managerBrandA);
+                $this->fail("Brand A manager should be denied {$method} on Brand B reservation.");
+            } catch (\Illuminate\Auth\Access\AuthorizationException $e) {
+                $this->assertTrue(true);
+            }
+        }
+
+        // Approve Brand B as Brand B manager, then verify Brand A manager is denied cancelBooking
+        $service->approveBooking($rB->fresh(), $this->managerBrandB);
+        try {
+            $service->cancelBooking($rB->fresh(), $this->managerBrandA);
+            $this->fail('Brand A manager should be denied cancelBooking on Brand B reservation.');
+        } catch (\Illuminate\Auth\Access\AuthorizationException $e) {
+            $this->assertTrue(true);
+        }
+
+        // 4. STOP entry exclusion matches PriceEntryResource: non-super-admins cannot see/manage/receive overdue alerts for STOP cars
+        $this->actingAs($this->superAdmin, 'web');
+        $this->entryA->hold_status = 'STOP';
+        $this->entryA->save();
+
+        // Brand A manager can no longer see rA, while super_admin still sees both rA and rB
+        $this->actingAs($this->managerBrandA, 'web');
+        Livewire::test(ListVehicleReservations::class)
+            ->assertCanNotSeeTableRecords([$rA, $rB]);
+
+        $this->actingAs($this->superAdmin, 'web');
+        Livewire::test(ListVehicleReservations::class)
+            ->assertCanSeeTableRecords([$rA, $rB]);
+
+        // Overdue notification for STOP entry goes ONLY to super_admin (not Brand A manager)
+        $rA->forceFill([
+            'hold_created_at' => now()->subHours(26),
+            'expires_at'      => now()->subHours(2),
+        ])->save();
+
+        $this->managerBrandA->notifications()->delete();
+        $this->superAdmin->notifications()->delete();
+
+        Artisan::call('reservations:notify-overdue-holds');
+
+        $this->assertSame(0, $this->managerBrandA->notifications()->count());
+        $this->assertSame(1, $this->superAdmin->notifications()->count());
+
+        // STOP overdue broadcast event only targets admin.super.reservations (never brand channel)
+        $eventChannels = array_map(
+            static fn ($channel): string => $channel->name,
+            (new OverdueHoldNotified($rA->fresh('priceEntry')))->broadcastOn(),
+        );
+        $this->assertContains('private-admin.super.reservations', $eventChannels);
+        $this->assertNotContains("private-admin.brand.{$this->brandA->id}.reservations", $eventChannels);
+        $this->assertNotContains('private-admin.reservations', $eventChannels);
+
+        // 5. Private channel authorization rules via routes/channels.php match User brand assignment
+        $this->assertTrue($this->managerBrandA->canAccessBrandId($this->brandA->id));
+        $this->assertFalse($this->managerBrandA->canAccessBrandId($this->brandB->id));
+        $this->assertTrue($this->superAdmin->isSuperAdmin());
+    }
 }

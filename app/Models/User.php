@@ -111,10 +111,44 @@ class User extends Authenticatable implements FilamentUser
     public function accessibleBrandIds(): array
     {
         if ($this->hasAllBrandsAccess()) {
-            return Brand::query()->pluck('id')->all();
+            return Brand::query()->pluck('id')->map(fn ($id): int => (int) $id)->all();
         }
 
-        return $this->brands()->pluck('brands.id')->all();
+        return $this->brands()->pluck('brands.id')->map(fn ($id): int => (int) $id)->all();
+    }
+
+    /**
+     * Whether this user can access records belonging to the given brand ID
+     * using the existing `brand_user` / `all_brands` / `super_admin` scoping rules.
+     */
+    public function canAccessBrandId(int $brandId): bool
+    {
+        if ($this->hasAllBrandsAccess()) {
+            return true;
+        }
+
+        return in_array($brandId, $this->accessibleBrandIds(), true);
+    }
+
+    /**
+     * Whether this user can access a specific PriceEntry under the exact
+     * `PriceEntryResource` scoping rules (brand assignment + non-super-admin STOP hiding).
+     */
+    public function canAccessPriceEntry(?PriceEntry $entry): bool
+    {
+        if (! $entry) {
+            return false;
+        }
+
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        if ((string) ($entry->hold_status ?? 'NO') === 'STOP') {
+            return false;
+        }
+
+        return $this->canAccessBrandId((int) $entry->brand_id);
     }
 
 

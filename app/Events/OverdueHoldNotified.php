@@ -20,14 +20,18 @@ class OverdueHoldNotified implements ShouldBroadcastNow
     public int $brandId;
     public int $salesRepId;
     public ?string $overdueNotifiedAt;
+    public bool $isStoppedEntry;
 
     public function __construct(VehicleReservation $reservation)
     {
+        $reservation->loadMissing('priceEntry');
+
         $this->reservationId = (int) $reservation->id;
         $this->priceEntryId = (int) $reservation->price_entry_id;
         $this->brandId = (int) $reservation->brand_id;
         $this->salesRepId = (int) $reservation->sales_rep_id;
         $this->overdueNotifiedAt = $reservation->overdue_notified_at?->toIso8601String();
+        $this->isStoppedEntry = (string) ($reservation->priceEntry?->hold_status ?? 'NO') === 'STOP';
     }
 
     /**
@@ -35,11 +39,17 @@ class OverdueHoldNotified implements ShouldBroadcastNow
      */
     public function broadcastOn(): array
     {
-        return [
-            new PrivateChannel('admin.reservations'),
-            new PrivateChannel("admin.brand.{$this->brandId}.reservations"),
+        $channels = [
+            new PrivateChannel('admin.super.reservations'),
             new PrivateChannel("sales.user.{$this->salesRepId}"),
         ];
+
+        if (! $this->isStoppedEntry) {
+            $channels[] = new PrivateChannel('admin.reservations');
+            $channels[] = new PrivateChannel("admin.brand.{$this->brandId}.reservations");
+        }
+
+        return $channels;
     }
 
     public function broadcastAs(): string

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Activitylog\Support\LogOptions;
@@ -93,6 +94,36 @@ class PriceEntry extends Model
                 $priceEntry->last_updated_by = auth()->id();
             }
         });
+    }
+
+    /**
+     * Applies the exact Admin scoping rules for PriceEntry records:
+     * - `super_admin`: unrestricted
+     * - Users with `all_brands`: all brands, excluding `STOP`
+     * - Scoped users: only `brands` assigned via `brand_user`, excluding `STOP`
+     * - Unauthenticated or zero assigned brands: empty set
+     */
+    public function scopeVisibleToAdmin(Builder $query, ?User $user): Builder
+    {
+        if (! $user) {
+            return $query->whereRaw('0 = 1');
+        }
+
+        if ($user->hasRole('super_admin')) {
+            return $query;
+        }
+
+        if (! (method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess())) {
+            $assignedBrandIds = $user->accessibleBrandIds();
+
+            if (! empty($assignedBrandIds)) {
+                $query->whereIn($query->qualifyColumn('brand_id'), $assignedBrandIds);
+            } else {
+                return $query->whereRaw('0 = 1');
+            }
+        }
+
+        return $query->where($query->qualifyColumn('hold_status'), '!=', 'STOP');
     }
 
     // -------------------------------------------------------------------------

@@ -324,6 +324,7 @@ class VehicleReservationResource extends Resource
                     ->label(__('admin.reservations.action_inspect'))
                     ->icon('heroicon-m-eye')
                     ->color('gray')
+                    ->visible(fn (VehicleReservation $record): bool => VehicleReservationPolicy::canAccessReservation(auth()->user(), $record))
                     ->modalHeading(fn (VehicleReservation $record): string => __('admin.reservations.inspect_heading', [
                         'id'      => $record->id,
                         'vehicle' => $record->vehicleLabel(),
@@ -331,13 +332,17 @@ class VehicleReservationResource extends Resource
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel(__('admin.common.close'))
                     ->modalWidth('4xl')
-                    ->modalContent(fn (VehicleReservation $record): View => view(
-                        'filament.resources.vehicle-reservations.details-modal',
-                        [
-                            'reservation' => $record->load(['brand', 'priceEntry', 'salesRep', 'approver', 'releaser']),
-                            'auditLogs'   => $record->auditLogs()->with('causer')->get(),
-                        ]
-                    )),
+                    ->modalContent(function (VehicleReservation $record): View {
+                        abort_unless(VehicleReservationPolicy::canAccessReservation(auth()->user(), $record), 403);
+
+                        return view(
+                            'filament.resources.vehicle-reservations.details-modal',
+                            [
+                                'reservation' => $record->load(['brand', 'priceEntry', 'salesRep', 'approver', 'releaser']),
+                                'auditLogs'   => $record->auditLogs()->with('causer')->get(),
+                            ]
+                        );
+                    }),
 
                 // 1b. Quick Booking Form Preview (protected route)
                 Actions\Action::make('booking_form_preview')
@@ -349,7 +354,8 @@ class VehicleReservationResource extends Resource
                         'preview'     => 1,
                     ]))
                     ->openUrlInNewTab()
-                    ->visible(fn (VehicleReservation $record): bool => filled($record->booking_form_path)),
+                    ->visible(fn (VehicleReservation $record): bool => filled($record->booking_form_path)
+                        && VehicleReservationPolicy::canAccessReservation(auth()->user(), $record)),
 
                 // 2. Approve Booking (pending_approval -> booked; stock stays deducted)
                 Actions\Action::make('approve_booking')

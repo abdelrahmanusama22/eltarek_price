@@ -699,6 +699,30 @@ class VehicleReservationService
     }
 
     /**
+     * Resolves admin recipients authorized to manage a specific reservation,
+     * reusing the exact existing User / PriceEntry scoping (`brand_user`, `all_brands`,
+     * `super_admin`, and non-super-admin `STOP` exclusion).
+     *
+     * @return Collection<int, User>
+     */
+    public function reservationNotificationRecipients(VehicleReservation $reservation): Collection
+    {
+        $reservation->loadMissing('priceEntry');
+        $brandId = (int) $reservation->brand_id;
+
+        return User::query()
+            ->with(['roles', 'permissions', 'brands'])
+            ->where(function ($query) use ($brandId): void {
+                $query->whereHas('roles', fn ($r) => $r->where('name', 'super_admin'))
+                    ->orWhere('all_brands', true)
+                    ->orWhereHas('brands', fn ($b) => $b->whereKey($brandId));
+            })
+            ->get()
+            ->filter(fn (User $user): bool => VehicleReservationPolicy::canManageReservation($user, $reservation))
+            ->values();
+    }
+
+    /**
      * Resolves the brand-scoped admin recipients (Brand Managers for `$brandId` + `all_brands` managers + `super_admin`s).
      *
      * @return Collection<int, User>
@@ -706,19 +730,15 @@ class VehicleReservationService
     public function brandNotificationRecipients(int $brandId): Collection
     {
         return User::query()
-            ->with(['roles', 'brands'])
-            ->get()
-            ->filter(function (User $user) use ($brandId): bool {
-                if ($user->hasRole('super_admin')) {
-                    return true;
-                }
-
-                if (! VehicleReservationPolicy::canManageAny($user)) {
-                    return false;
-                }
-
-                return VehicleReservationPolicy::canAccessBrand($user, $brandId);
+            ->with(['roles', 'permissions', 'brands'])
+            ->where(function ($query) use ($brandId): void {
+                $query->whereHas('roles', fn ($r) => $r->where('name', 'super_admin'))
+                    ->orWhere('all_brands', true)
+                    ->orWhereHas('brands', fn ($b) => $b->whereKey($brandId));
             })
+            ->get()
+            ->filter(fn (User $user): bool => $user->isSuperAdmin()
+                || (VehicleReservationPolicy::canManageAny($user) && $user->canAccessBrandId($brandId)))
             ->values();
     }
 
@@ -901,7 +921,7 @@ class VehicleReservationService
     private function dispatchOverdueNotification(VehicleReservation $reservation): void
     {
         try {
-            $recipients = $this->brandNotificationRecipients((int) $reservation->brand_id);
+            $recipients = $this->reservationNotificationRecipients($reservation);
             if ($recipients->isEmpty()) {
                 return;
             }
@@ -944,7 +964,7 @@ class VehicleReservationService
     private function notifyBrandManagersBookingSubmitted(VehicleReservation $reservation): void
     {
         try {
-            $recipients = $this->brandNotificationRecipients((int) $reservation->brand_id);
+            $recipients = $this->reservationNotificationRecipients($reservation);
             if ($recipients->isEmpty()) {
                 return;
             }

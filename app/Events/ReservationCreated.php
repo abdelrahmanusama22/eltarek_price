@@ -24,9 +24,12 @@ class ReservationCreated implements ShouldBroadcastNow
     public string $colorName;
     public float $finalPriceSnapshot;
     public bool $isDirectBooking;
+    public bool $isStoppedEntry;
 
     public function __construct(VehicleReservation $reservation, bool $isDirectBooking = false)
     {
+        $reservation->loadMissing('priceEntry');
+
         $this->reservationId = (int) $reservation->id;
         $this->priceEntryId = (int) $reservation->price_entry_id;
         $this->brandId = (int) $reservation->brand_id;
@@ -36,6 +39,7 @@ class ReservationCreated implements ShouldBroadcastNow
         $this->colorName = (string) $reservation->color_name;
         $this->finalPriceSnapshot = (float) $reservation->final_price_snapshot;
         $this->isDirectBooking = $isDirectBooking;
+        $this->isStoppedEntry = (string) ($reservation->priceEntry?->hold_status ?? 'NO') === 'STOP';
     }
 
     /**
@@ -43,12 +47,18 @@ class ReservationCreated implements ShouldBroadcastNow
      */
     public function broadcastOn(): array
     {
-        return [
-            new PrivateChannel('admin.reservations'),
-            new PrivateChannel("admin.brand.{$this->brandId}.reservations"),
+        $channels = [
+            new PrivateChannel('admin.super.reservations'),
             new PrivateChannel("sales.user.{$this->salesRepId}"),
             new PrivateChannel("sales.price-entry.{$this->priceEntryId}"),
         ];
+
+        if (! $this->isStoppedEntry) {
+            $channels[] = new PrivateChannel('admin.reservations');
+            $channels[] = new PrivateChannel("admin.brand.{$this->brandId}.reservations");
+        }
+
+        return $channels;
     }
 
     public function broadcastAs(): string

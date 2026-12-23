@@ -38,9 +38,11 @@ class ListVehicleReservations extends ListRecords
         }
 
         $channels = [];
-        if ($user->hasRole('super_admin') || (method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess())) {
+        if ($user->isSuperAdmin()) {
+            $channels[] = 'admin.super.reservations';
+        } elseif ($user->hasAllBrandsAccess()) {
             $channels[] = 'admin.reservations';
-        } elseif (method_exists($user, 'accessibleBrandIds')) {
+        } else {
             foreach ($user->accessibleBrandIds() as $brandId) {
                 $channels[] = "admin.brand.{$brandId}.reservations";
             }

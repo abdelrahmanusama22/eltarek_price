@@ -9,22 +9,29 @@ Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
     return (int) $user->id === (int) $id;
 });
 
+// Super admins only (includes STOP price entries)
+Broadcast::channel('admin.super.reservations', function ($user) {
+    return $user instanceof User && $user->isSuperAdmin();
+});
+
+// All-brands managers + super admins (non-STOP entries)
 Broadcast::channel('admin.reservations', function ($user) {
     if (! $user instanceof User) {
         return false;
     }
 
-    return $user->hasRole('super_admin')
-        || (method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess() && app(VehicleReservationPolicy::class)->viewAny($user));
+    return $user->hasAllBrandsAccess()
+        && app(VehicleReservationPolicy::class)->viewAny($user);
 });
 
+// Scoped brand managers via existing `brand_user` / `all_brands` assignment lookup
 Broadcast::channel('admin.brand.{brandId}.reservations', function ($user, $brandId) {
     if (! $user instanceof User) {
         return false;
     }
 
     return app(VehicleReservationPolicy::class)->viewAny($user)
-        && VehicleReservationPolicy::canAccessBrand($user, (int) $brandId);
+        && $user->canAccessBrandId((int) $brandId);
 });
 
 Broadcast::channel('sales.user.{salesUserId}', function ($user, $salesUserId) {
