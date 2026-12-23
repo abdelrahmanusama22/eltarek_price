@@ -22,6 +22,7 @@ class ReservationStatusChanged implements ShouldBroadcastNow
     public string $statusFrom;
     public string $statusTo;
     public string $action;
+    public bool $isStoppedEntry;
 
     public function __construct(
         VehicleReservation $reservation,
@@ -29,6 +30,8 @@ class ReservationStatusChanged implements ShouldBroadcastNow
         string $statusTo,
         string $action,
     ) {
+        $reservation->loadMissing('priceEntry');
+
         $this->reservationId = (int) $reservation->id;
         $this->priceEntryId = (int) $reservation->price_entry_id;
         $this->brandId = (int) $reservation->brand_id;
@@ -36,6 +39,7 @@ class ReservationStatusChanged implements ShouldBroadcastNow
         $this->statusFrom = $statusFrom;
         $this->statusTo = $statusTo;
         $this->action = $action;
+        $this->isStoppedEntry = (string) ($reservation->priceEntry?->hold_status ?? 'NO') === 'STOP';
     }
 
     /**
@@ -43,12 +47,18 @@ class ReservationStatusChanged implements ShouldBroadcastNow
      */
     public function broadcastOn(): array
     {
-        return [
-            new PrivateChannel('admin.reservations'),
-            new PrivateChannel("admin.brand.{$this->brandId}.reservations"),
+        $channels = [
+            new PrivateChannel('admin.super.reservations'),
             new PrivateChannel("sales.user.{$this->salesRepId}"),
             new PrivateChannel("sales.price-entry.{$this->priceEntryId}"),
         ];
+
+        if (! $this->isStoppedEntry) {
+            $channels[] = new PrivateChannel('admin.reservations');
+            $channels[] = new PrivateChannel("admin.brand.{$this->brandId}.reservations");
+        }
+
+        return $channels;
     }
 
     public function broadcastAs(): string

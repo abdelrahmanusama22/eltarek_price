@@ -66,30 +66,9 @@ class PriceEntryResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery()->with(['brand', 'car']);
-        $user = auth()->user();
-
-        // Bypass scoping for super admins
-        if ($user && $user->hasRole('super_admin')) {
-            return $query;
-        }
-
-        // Scope by assigned brands unless the user has explicit All Brands access
-        if (! ($user && method_exists($user, 'hasAllBrandsAccess') && $user->hasAllBrandsAccess())) {
-            $assignedBrandIds = $user ? $user->brands->pluck('id')->toArray() : [];
-
-            if (! empty($assignedBrandIds)) {
-                $query->whereIn('brand_id', $assignedBrandIds);
-            } else {
-                // User with no assigned brands sees nothing
-                $query->whereRaw('0 = 1');
-            }
-        }
-
-        // Hide 'STOP' entries for everyone except the super_admin
-        $query->where('hold_status', '!=', 'STOP');
-
-        return $query;
+        return parent::getEloquentQuery()
+            ->with(['brand', 'car'])
+            ->visibleToAdmin(auth()->user());
     }
 
     /**

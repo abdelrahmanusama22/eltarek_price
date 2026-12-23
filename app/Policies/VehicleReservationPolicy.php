@@ -20,19 +20,33 @@ class VehicleReservationPolicy
             return false;
         }
 
-        if ($authUser->hasRole('super_admin')) {
+        return $authUser->canAccessBrandId($brandId);
+    }
+
+    /**
+     * Reuses the exact existing User / PriceEntry visibility scoping
+     * (`super_admin` unrestricted; non-super-admins scoped by `brand_user` / `all_brands`
+     * AND restricted from `STOP` entries).
+     */
+    public static function canAccessReservation(?AuthUser $authUser, VehicleReservation $reservation): bool
+    {
+        if (! $authUser instanceof User) {
+            return false;
+        }
+
+        if ($authUser->isSuperAdmin()) {
             return true;
         }
 
-        if (method_exists($authUser, 'hasAllBrandsAccess') && $authUser->hasAllBrandsAccess()) {
-            return true;
+        if (! $authUser->canAccessBrandId((int) $reservation->brand_id)) {
+            return false;
         }
 
-        $brandIds = method_exists($authUser, 'accessibleBrandIds')
-            ? $authUser->accessibleBrandIds()
-            : $authUser->brands()->pluck('brands.id')->map(fn ($id) => (int) $id)->all();
+        $priceEntry = $reservation->relationLoaded('priceEntry')
+            ? $reservation->getRelation('priceEntry')
+            : $reservation->priceEntry()->first();
 
-        return in_array($brandId, $brandIds, true);
+        return $authUser->canAccessPriceEntry($priceEntry);
     }
 
     public static function canManageAny(?AuthUser $authUser): bool
@@ -41,7 +55,7 @@ class VehicleReservationPolicy
             return false;
         }
 
-        if ($authUser->hasRole('super_admin')) {
+        if ($authUser->isSuperAdmin()) {
             return true;
         }
 
@@ -52,7 +66,7 @@ class VehicleReservationPolicy
             return false;
         }
 
-        if (method_exists($authUser, 'hasAllBrandsAccess') && $authUser->hasAllBrandsAccess()) {
+        if ($authUser->hasAllBrandsAccess()) {
             return true;
         }
 
@@ -62,7 +76,7 @@ class VehicleReservationPolicy
     public static function canManageReservation(?AuthUser $authUser, VehicleReservation $reservation): bool
     {
         return self::canManageAny($authUser)
-            && self::canAccessBrand($authUser, (int) $reservation->brand_id);
+            && self::canAccessReservation($authUser, $reservation);
     }
 
     public function viewAny(AuthUser $authUser): bool
@@ -71,7 +85,7 @@ class VehicleReservationPolicy
             return false;
         }
 
-        if ($authUser->hasRole('super_admin')) {
+        if ($authUser->isSuperAdmin()) {
             return true;
         }
 
@@ -84,7 +98,7 @@ class VehicleReservationPolicy
             return false;
         }
 
-        if (method_exists($authUser, 'hasAllBrandsAccess') && $authUser->hasAllBrandsAccess()) {
+        if ($authUser->hasAllBrandsAccess()) {
             return true;
         }
 
@@ -98,7 +112,7 @@ class VehicleReservationPolicy
         }
 
         return $this->viewAny($authUser)
-            && self::canAccessBrand($authUser, (int) $reservation->brand_id);
+            && self::canAccessReservation($authUser, $reservation);
     }
 
     public function create(AuthUser $authUser): bool
