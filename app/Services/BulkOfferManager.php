@@ -53,15 +53,16 @@ class BulkOfferManager
         $offerType = in_array($bulkOffer->offer_type, ['amount', 'fixed'], true) ? 'fixed' : 'percentage';
 
         return [
-            'id'            => $bulkOffer->offer_id,
-            'bulk_offer_id' => $bulkOffer->id,
-            'source'        => 'bulk_offer',
-            'title'         => $bulkOffer->title,
-            'offer_type'    => $offerType,
-            'value'         => (float) $bulkOffer->value,
-            'price_basis'   => PriceEntry::normalizeOfferPriceBasis($bulkOffer->price_basis),
-            'is_active'     => (bool) $bulkOffer->is_active,
-            'note'          => $bulkOffer->note,
+            'id'                    => $bulkOffer->offer_id,
+            'bulk_offer_id'         => $bulkOffer->id,
+            'source'                => 'bulk_offer',
+            'title'                 => $bulkOffer->title,
+            'offer_type'            => $offerType,
+            'value'                 => (float) $bulkOffer->value,
+            'price_basis'           => PriceEntry::normalizeOfferPriceBasis($bulkOffer->price_basis),
+            'is_active'             => (bool) $bulkOffer->is_active,
+            'is_published_to_sales' => $bulkOffer->is_published_to_sales === null ? true : (bool) $bulkOffer->is_published_to_sales,
+            'note'                  => $bulkOffer->note,
         ];
     }
 
@@ -129,6 +130,43 @@ class BulkOfferManager
         $bulkOffer->updateQuietly(['vehicles_count' => $count]);
 
         return $count;
+    }
+
+    /**
+     * Updates only the Sales Portal publication flag (`is_published_to_sales`) on every
+     * bound PriceEntry while keeping the offer attached and editable in Admin.
+     */
+    public static function syncSalesPublication(BulkOffer $bulkOffer): int
+    {
+        set_time_limit(0);
+
+        $isPublished = (bool) $bulkOffer->is_published_to_sales;
+        $affectedEntries = static::findBoundEntries($bulkOffer);
+        $updatedCount = 0;
+
+        foreach ($affectedEntries as $entry) {
+            $offers = is_array($entry->offers) ? $entry->offers : [];
+            $changed = false;
+
+            foreach ($offers as &$offer) {
+                if (is_array($offer) && static::offerMatchesBulkOffer($offer, $bulkOffer)) {
+                    $offer['is_published_to_sales'] = $isPublished;
+                    $offer['bulk_offer_id']         = $bulkOffer->id;
+                    $offer['source']                = 'bulk_offer';
+                    $changed = true;
+                }
+            }
+            unset($offer);
+
+            if ($changed) {
+                static::persistEntryOffers($entry, $offers);
+                $updatedCount++;
+            }
+        }
+
+        $bulkOffer->updateQuietly(['vehicles_count' => $affectedEntries->count()]);
+
+        return $updatedCount;
     }
 
     /**
@@ -301,9 +339,10 @@ class BulkOfferManager
                 'models'         => $data['models'] ?? null,
                 'exclude_brands' => $data['exclude_brands'] ?? null,
                 'exclude_models' => $data['exclude_models'] ?? null,
-                'note'           => $data['note'] ?? null,
-                'is_active'      => $data['is_active'] ?? true,
-                'created_by'     => $user?->id ?? auth()->id(),
+                'note'                  => $data['note'] ?? null,
+                'is_active'             => $data['is_active'] ?? true,
+                'is_published_to_sales' => $data['is_published_to_sales'] ?? true,
+                'created_by'            => $user?->id ?? auth()->id(),
             ]
         );
 

@@ -112,7 +112,7 @@
                         @endif
                     </div>
                     
-                    @if(!empty($entry->offers))
+                    @if($entry->has_sales_offers)
                         <div class="mt-4">
                             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold bg-green-50 text-green-700 border border-green-200">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">

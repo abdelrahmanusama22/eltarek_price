@@ -485,6 +485,7 @@ class PriceEntryResource extends Resource
                                                 ? PriceEntry::OFFER_BASIS_OFFICIAL
                                                 : PriceEntry::OFFER_BASIS_EXECUTION);
                                             $set('value', $template->value);
+                                            $set('is_published_to_sales', (bool) $template->is_published_to_sales);
                                         }
                                     }
                                 }),
@@ -557,6 +558,11 @@ class PriceEntryResource extends Resource
                                 ->default(true)
                                 ->inline(false),
 
+                            Forms\Components\Toggle::make('is_published_to_sales')
+                                ->label(__('admin.offer_visibility.publish_toggle'))
+                                ->default(true)
+                                ->inline(false),
+
                             Forms\Components\Textarea::make('note')
                                 ->label(__('admin.price_entry.offer_note'))
                                 ->rows(2)
@@ -564,9 +570,22 @@ class PriceEntryResource extends Resource
                                 ->columnSpanFull(),
                         ])
                         ->columns(4)
-                        ->itemLabel(fn (array $state): ?string => ! empty($state['title'])
-                            ? ($state['title'] . ' — ' . PriceEntry::offerPriceBasisShortLabel($state['price_basis'] ?? null))
-                            : null)
+                        ->itemLabel(function (array $state): ?string {
+                            if (empty($state['title'])) {
+                                return null;
+                            }
+
+                            $isPublished = array_key_exists('is_published_to_sales', $state)
+                                ? (bool) $state['is_published_to_sales']
+                                : true;
+                            $statusTag = $isPublished
+                                ? __('admin.offer_visibility.status_live')
+                                : __('admin.offer_visibility.status_draft');
+
+                            return $state['title']
+                                . ' — ' . PriceEntry::offerPriceBasisShortLabel($state['price_basis'] ?? null)
+                                . ' [' . $statusTag . ']';
+                        })
                         ->collapsible()
                         ->defaultItems(0)
                         ->addActionLabel(__('admin.price_entry.add_offer')),

@@ -610,4 +610,18 @@ return [
             'invalid_transition' => 'This action is not valid for the reservation\'s current status.',
         ],
     ],
+
+    'offer_visibility' => [
+        'col_status'        => 'Sales Visibility',
+        'publish_toggle'    => 'Live on Sales Portal',
+        'publish_helper'    => 'Turn off to keep this offer attached in Admin as a Draft (hidden from Sales Reps).',
+        'status_live'       => 'Live on Sales',
+        'status_draft'      => 'Draft / Hidden from Sales',
+        'live_only'         => 'Live on Sales Only',
+        'draft_only'        => 'Draft / Hidden Only',
+        'action_publish'    => 'Publish to Sales',
+        'action_unpublish'  => 'Hide (Draft)',
+        'notif_published'   => '":title" is now Live on the Sales Portal.',
+        'notif_unpublished' => '":title" is now Draft (hidden from Sales Portal, still editable in Admin).',
+    ],
 ];

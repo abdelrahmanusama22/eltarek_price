@@ -194,14 +194,11 @@ class OffersBrowser extends Component
         }
 
         $entries = $query->get();
+        $unpublishedLookup = PriceEntry::unpublishedOfferLookup();
         $cards = collect();
 
         foreach ($entries as $entry) {
-            $rawOffers = is_array($entry->offers) ? $entry->offers : [];
-            $activeOffers = array_values(array_filter(
-                $rawOffers,
-                static fn ($offer): bool => is_array($offer) && ! empty($offer['is_active']),
-            ));
+            $activeOffers = $entry->salesVisibleOffers($unpublishedLookup);
 
             if (empty($activeOffers)) {
                 continue;

@@ -47,6 +47,10 @@ class OfferTemplateForm
                 \Filament\Forms\Components\Toggle::make('is_active')
                     ->label(__('admin.offer_template.is_active'))
                     ->default(true),
+                \Filament\Forms\Components\Toggle::make('is_published_to_sales')
+                    ->label(__('admin.offer_visibility.publish_toggle'))
+                    ->helperText(__('admin.offer_visibility.publish_helper'))
+                    ->default(true),
             ]);
     }
 }
