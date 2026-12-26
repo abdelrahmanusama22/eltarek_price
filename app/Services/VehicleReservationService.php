@@ -49,25 +49,15 @@ class VehicleReservationService
     }
 
     /**
-     * Returns active offers configured on a PriceEntry with stable `id` identifiers.
+     * Returns active AND Sales-published offers configured on a PriceEntry with stable `id` identifiers.
      *
      * @return array<int, array<string, mixed>>
      */
     public function activeOffersForEntry(PriceEntry $entry): array
     {
         $offers = [];
-        $rawOffers = is_array($entry->offers) ? $entry->offers : [];
 
-        foreach ($rawOffers as $index => $offer) {
-            if (! is_array($offer)) {
-                continue;
-            }
-
-            $isActive = array_key_exists('is_active', $offer) ? (bool) $offer['is_active'] : true;
-            if (! $isActive) {
-                continue;
-            }
-
+        foreach ($entry->salesVisibleOffers() as $index => $offer) {
             $offerId = trim((string) ($offer['id'] ?? ''));
             if ($offerId === '') {
                 $offerId = 'offer_' . $index;

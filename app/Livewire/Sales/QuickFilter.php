@@ -93,15 +93,13 @@ class QuickFilter extends Component
 
         $availableModelNames = $groupedByModel->keys()->values()->toArray();
 
+        $unpublishedLookup = PriceEntry::unpublishedOfferLookup();
+
         $brandModels = $this->selectedBrand
-            ? $groupedByModel->map(function ($items, string $modelName): array {
+            ? $groupedByModel->map(function ($items, string $modelName) use ($unpublishedLookup): array {
                 $entries = $items->pluck('entry');
 
-                $activeOffersCount = $entries->sum(function (PriceEntry $entry): int {
-                    return collect($entry->offers ?? [])
-                        ->filter(fn ($offer): bool => is_array($offer) && (isset($offer['is_active']) ? (bool) $offer['is_active'] : true))
-                        ->count();
-                });
+                $activeOffersCount = $entries->sum(fn (PriceEntry $entry): int => count($entry->salesVisibleOffers($unpublishedLookup)));
 
                 // Only expose starting price from publicly priced (`NO`) entries; never leak Wishing List prices.
                 $publicPrices = $entries
@@ -144,6 +142,7 @@ class QuickFilter extends Component
 
             $results = $resultsQuery->with(['car', 'brand'])
                 ->get()
+                ->each(fn (PriceEntry $entry) => $entry->setAttribute('has_sales_offers', count($entry->salesVisibleOffers($unpublishedLookup)) > 0))
                 ->sortBy(function ($entry) {
                     return $entry->model_sales_code ?? $entry->car?->model_sales_code ?? '';
                 })

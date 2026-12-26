@@ -398,7 +398,7 @@
                 @endif
 
                 <!-- Offers -->
-                @if($portalSettings['show_special_offers'] && is_array($car->priceEntry->offers) && count($car->priceEntry->offers) > 0)
+                @if($portalSettings['show_special_offers'] && count($activeOffers) > 0)
                 <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
                     <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
                         <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -410,8 +410,7 @@
                     </div>
                     <div class="p-6">
                         <ul class="space-y-4">
-                            @foreach($car->priceEntry->offers as $offer)
-                                @if(isset($offer['is_active']) && $offer['is_active'])
+                            @foreach($activeOffers as $offer)
                                 <li class="flex flex-col gap-1 text-sm text-gray-700 pb-3 border-b border-gray-100 last:border-0 last:pb-0 transition-all duration-300">
                                     <div class="flex items-start gap-3">
                                         <svg class="w-5 h-5 text-primary shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -442,7 +441,6 @@
                                         <p class="text-xs text-gray-500 {{ app()->getLocale() === 'ar' ? 'pr-8' : 'pl-8' }}">{{ $offer['note'] }}</p>
                                     @endif
                                 </li>
-                                @endif
                             @endforeach
                         </ul>
                     </div>

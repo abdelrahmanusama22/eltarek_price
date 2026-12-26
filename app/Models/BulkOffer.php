@@ -25,6 +25,8 @@ class BulkOffer extends Model
         'exclude_models',
         'note',
         'is_active',
+        'is_published_to_sales',
+        'published_at',
         'vehicles_count',
         'created_by',
     ];
@@ -32,14 +34,38 @@ class BulkOffer extends Model
     protected function casts(): array
     {
         return [
-            'brands'          => 'array',
-            'models'          => 'array',
-            'exclude_brands'  => 'array',
-            'exclude_models'  => 'array',
-            'is_active'       => 'boolean',
-            'value'           => 'decimal:2',
-            'vehicles_count'  => 'integer',
+            'brands'                => 'array',
+            'models'                => 'array',
+            'exclude_brands'        => 'array',
+            'exclude_models'        => 'array',
+            'is_active'             => 'boolean',
+            'is_published_to_sales' => 'boolean',
+            'published_at'          => 'datetime',
+            'value'                 => 'decimal:2',
+            'vehicles_count'        => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $bulkOffer): void {
+            if ($bulkOffer->is_published_to_sales === null) {
+                $bulkOffer->is_published_to_sales = true;
+            }
+
+            if ($bulkOffer->is_published_to_sales && $bulkOffer->published_at === null) {
+                $bulkOffer->published_at = now();
+            } elseif (! $bulkOffer->is_published_to_sales) {
+                $bulkOffer->published_at = null;
+            }
+        });
+    }
+
+    public function scopePublishedToSales(Builder $query): Builder
+    {
+        return $query
+            ->where('is_active', true)
+            ->where('is_published_to_sales', true);
     }
 
     public function getActivitylogOptions(): LogOptions

@@ -208,7 +208,7 @@ class SecurityHardeningP2P3Test extends TestCase
         $templateModel = new OfferTemplate();
         $this->assertNotEmpty($templateModel->getFillable());
         $this->assertSame(
-            ['name', 'slug', 'offer_type', 'price_basis', 'value', 'is_active'],
+            ['name', 'slug', 'offer_type', 'price_basis', 'value', 'is_active', 'is_published_to_sales', 'published_at'],
             $templateModel->getFillable(),
         );
 

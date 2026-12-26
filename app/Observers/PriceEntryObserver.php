@@ -317,13 +317,19 @@ class PriceEntryObserver
         }
 
         return count(array_filter($offers, static function ($offer): bool {
-            return is_array($offer) && (isset($offer['is_active']) ? (bool) $offer['is_active'] : true);
+            if (! is_array($offer)) {
+                return false;
+            }
+            $isActive = isset($offer['is_active']) ? (bool) $offer['is_active'] : true;
+            $isPublished = array_key_exists('is_published_to_sales', $offer) ? (bool) $offer['is_published_to_sales'] : true;
+
+            return $isActive && $isPublished;
         }));
     }
 
     /**
-     * Canonical fingerprint of offers so semantic changes (add/edit/remove/toggle/basis)
-     * trigger notifications while no-op re-saves do not.
+     * Canonical fingerprint of Sales-published offers so semantic changes to live offers
+     * trigger notifications while staging Draft/unpublished offers does not alert Sales Reps.
      *
      * @param  array<int, mixed>  $offers
      */
@@ -332,6 +338,10 @@ class PriceEntryObserver
         $normalized = [];
         foreach ($offers as $offer) {
             if (! is_array($offer)) {
+                continue;
+            }
+            $isPublished = array_key_exists('is_published_to_sales', $offer) ? (bool) $offer['is_published_to_sales'] : true;
+            if (! $isPublished) {
                 continue;
             }
             $normalized[] = [

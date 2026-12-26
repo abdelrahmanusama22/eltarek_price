@@ -25,6 +25,7 @@ class BulkOfferObserver
         'exclude_models',
         'note',
         'is_active',
+        'is_published_to_sales',
     ];
 
     /**
@@ -37,6 +38,12 @@ class BulkOfferObserver
         $relevantChanges = array_values(array_intersect($changedKeys, self::SYNC_ATTRIBUTES));
 
         if (empty($relevantChanges)) {
+            return;
+        }
+
+        // Fast path: only `is_published_to_sales` was toggled -> keep offers attached in Admin & update visibility
+        if ($relevantChanges === ['is_published_to_sales']) {
+            BulkOfferManager::syncSalesPublication($bulkOffer);
             return;
         }
 

@@ -64,8 +64,13 @@ class PortalController extends Controller
             })
             ->values();
 
-        // Prepare normalized available colors per entry without any extra queries
-        $priceEntries->each(function (\App\Models\PriceEntry $entry): void {
+        $unpublishedLookup = \App\Models\PriceEntry::unpublishedOfferLookup();
+
+        // Prepare normalized available colors and Sales-visible offers count/flag per entry without extra queries
+        $priceEntries->each(function (\App\Models\PriceEntry $entry) use ($unpublishedLookup): void {
+            $visibleOffersCount = count($entry->salesVisibleOffers($unpublishedLookup));
+            $entry->setAttribute('sales_visible_offers_count', $visibleOffersCount);
+            $entry->setAttribute('has_sales_offers', $visibleOffersCount > 0);
             $rawColors = is_array($entry->available_colors) ? $entry->available_colors : [];
 
             $normalized = collect($rawColors)
@@ -114,7 +119,9 @@ class PortalController extends Controller
             $entry->setAttribute('card_colors', $normalized);
         });
 
-        return view('sales.portal.sales_codes', compact('brand', 'model_name', 'priceEntries'));
+        return response()
+            ->view('sales.portal.sales_codes', compact('brand', 'model_name', 'priceEntries'))
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 
 

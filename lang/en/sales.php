@@ -427,7 +427,7 @@ return [
             'unapproved'             => 'Your sales account must be approved before creating reservations.',
             'invalid_payment_type'   => 'Please select a valid payment type (Cash or Installment).',
             'offer_required'         => 'Please select an active offer when choosing Installment.',
-            'invalid_offer'          => 'The selected offer is no longer active or valid for this vehicle.',
+            'invalid_offer'          => 'The selected offer is no longer active or published for this vehicle.',
             'vehicle_not_available'  => 'This vehicle is currently not available for color holds.',
             'color_not_found'        => 'The selected color could not be found on this vehicle.',
             'out_of_stock'           => 'This color is currently out of stock (Qty: 0).',

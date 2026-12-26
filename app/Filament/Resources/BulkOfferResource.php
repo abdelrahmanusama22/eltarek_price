@@ -122,6 +122,11 @@ class BulkOfferResource extends Resource
                         ->helperText(__('admin.bulk_offer.offer_active_helper'))
                         ->default(true),
 
+                    Forms\Components\Toggle::make('is_published_to_sales')
+                        ->label(__('admin.offer_visibility.publish_toggle'))
+                        ->helperText(__('admin.offer_visibility.publish_helper'))
+                        ->default(true),
+
                     Forms\Components\Textarea::make('note')
                         ->label(__('admin.bulk_offer.note'))
                         ->placeholder(__('admin.bulk_offer.note_ph'))
@@ -323,6 +328,22 @@ class BulkOfferResource extends Resource
                             ->send();
                     }),
 
+                Tables\Columns\TextColumn::make('is_published_to_sales')
+                    ->label(fn (): HtmlString => ExcelColumnFilter::ternaryLabel(
+                        __('admin.offer_visibility.col_status'),
+                        'is_published_to_sales',
+                        __('admin.offer_visibility.live_only'),
+                        __('admin.offer_visibility.draft_only'),
+                        __('admin.bulk_offer.filter_all_offers'),
+                    ))
+                    ->badge()
+                    ->formatStateUsing(fn (bool $state): string => $state
+                        ? __('admin.offer_visibility.status_live')
+                        : __('admin.offer_visibility.status_draft'))
+                    ->color(fn (bool $state): string => $state ? 'success' : 'warning')
+                    ->icon(fn (bool $state): string => $state ? 'heroicon-m-eye' : 'heroicon-m-eye-slash')
+                    ->sortable(),
+
                 Tables\Columns\TextColumn::make('updated_at')
                     ->label(__('admin.common.last_updated'))
                     ->dateTime('M d, Y H:i')
@@ -365,6 +386,12 @@ class BulkOfferResource extends Resource
                     ->trueLabel(__('admin.bulk_offer.filter_active_only'))
                     ->falseLabel(__('admin.bulk_offer.filter_inactive_only')),
 
+                Tables\Filters\TernaryFilter::make('is_published_to_sales')
+                    ->label(__('admin.offer_visibility.col_status'))
+                    ->placeholder(__('admin.bulk_offer.filter_all_offers'))
+                    ->trueLabel(__('admin.offer_visibility.live_only'))
+                    ->falseLabel(__('admin.offer_visibility.draft_only')),
+
                 Tables\Filters\SelectFilter::make('scope')
                     ->label(__('admin.bulk_offer.target_scope'))
                     ->multiple()
@@ -389,6 +416,31 @@ class BulkOfferResource extends Resource
                         'bulkOffer' => $record,
                         'vehicles'  => $record->getBoundVehiclesQuery()->get(),
                     ])),
+
+                // ── 1b. Publish / Hide from Sales Portal ──────────────────────
+                Actions\Action::make('toggle_sales_visibility')
+                    ->label(fn (BulkOffer $record): string => $record->is_published_to_sales
+                        ? __('admin.offer_visibility.action_unpublish')
+                        : __('admin.offer_visibility.action_publish'))
+                    ->icon(fn (BulkOffer $record): string => $record->is_published_to_sales
+                        ? 'heroicon-m-eye-slash'
+                        : 'heroicon-m-eye')
+                    ->color(fn (BulkOffer $record): string => $record->is_published_to_sales ? 'warning' : 'success')
+                    ->visible(fn (BulkOffer $record): bool => (bool) auth()->user()?->can('update', $record))
+                    ->action(function (BulkOffer $record): void {
+                        abort_unless((bool) auth()->user()?->can('update', $record), 403);
+
+                        $nextState = ! (bool) $record->is_published_to_sales;
+                        $record->is_published_to_sales = $nextState;
+                        $record->save();
+
+                        Notification::make()
+                            ->title($nextState
+                                ? __('admin.offer_visibility.notif_published', ['title' => $record->title])
+                                : __('admin.offer_visibility.notif_unpublished', ['title' => $record->title]))
+                            ->success()
+                            ->send();
+                    }),
 
                 // ── 2. Edit & Dynamically Sync ────────────────────────────────
                 Actions\EditAction::make()

@@ -279,7 +279,7 @@ class PriceEntry extends Model
 
     /**
      * Normalizes an array of offer payloads, ensuring each item carries an explicit
-     * `price_basis` and server-computed `calculated_price`.
+     * `price_basis`, `is_published_to_sales`, and server-computed `calculated_price`.
      *
      * @param  array<int, array<string, mixed>>  $offers
      * @return array<int, array<string, mixed>>
@@ -296,11 +296,170 @@ class PriceEntry extends Model
             }
 
             $computed = self::computeOfferPrice($official, $execution, $offer, $maxSelling);
-            $offer['price_basis']      = $computed['price_basis'];
-            $offer['calculated_price'] = $computed['final_price'];
+            $offer['price_basis']           = $computed['price_basis'];
+            $offer['calculated_price']      = $computed['final_price'];
+            $offer['is_published_to_sales'] = array_key_exists('is_published_to_sales', $offer)
+                ? (bool) $offer['is_published_to_sales']
+                : true;
 
             return $offer;
         }, $offers));
+    }
+
+    /**
+     * Fetches lookup sets of unpublished/inactive OfferTemplates and BulkOffers plus the global
+     * Sales Portal `show_special_offers` flag in 2 lightweight queries (zero N+1).
+     *
+     * @return array{
+     *   show_special_offers: bool,
+     *   template_ids: array<int, int>,
+     *   template_slugs: array<int, string>,
+     *   bulk_ids: array<int, int>,
+     *   bulk_slugs: array<int, string>
+     * }
+     */
+    public static function unpublishedOfferLookup(): array
+    {
+        $portalSettings = SystemSetting::getSalesPortalSettings();
+        $showSpecialOffers = self::toStrictBoolean($portalSettings['show_special_offers'] ?? true, true);
+
+        $hiddenTemplates = OfferTemplate::query()
+            ->where(function (Builder $q): void {
+                $q->where('is_published_to_sales', false)
+                    ->orWhere('is_active', false);
+            })
+            ->get(['id', 'slug']);
+
+        $hiddenBulkOffers = BulkOffer::query()
+            ->where(function (Builder $q): void {
+                $q->where('is_published_to_sales', false)
+                    ->orWhere('is_active', false);
+            })
+            ->get(['id', 'offer_id']);
+
+        return [
+            'show_special_offers' => $showSpecialOffers,
+            'template_ids'        => $hiddenTemplates->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+            'template_slugs'      => $hiddenTemplates->pluck('slug')
+                ->filter()
+                ->map(fn ($s): string => mb_strtolower(trim((string) $s)))
+                ->filter(fn (string $s): bool => $s !== '')
+                ->values()
+                ->all(),
+            'bulk_ids'            => $hiddenBulkOffers->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+            'bulk_slugs'          => $hiddenBulkOffers->pluck('offer_id')
+                ->filter()
+                ->map(fn ($s): string => mb_strtolower(trim((string) $s)))
+                ->filter(fn (string $s): bool => $s !== '')
+                ->values()
+                ->all(),
+        ];
+    }
+
+    /**
+     * Parses boolean-like values strictly so string `"false"` / `"0"` never evaluate as true.
+     */
+    private static function toStrictBoolean(mixed $value, bool $default = true): bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        if ($value === null) {
+            return $default;
+        }
+
+        $parsed = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+        return $parsed ?? $default;
+    }
+
+    /**
+     * Returns only offers that are BOTH active AND published to the Sales Portal
+     * (respecting global `show_special_offers`, per-offer drafts, unpublished/inactive OfferTemplates,
+     * and unpublished/inactive BulkOffers).
+     *
+     * @param  array{
+     *   show_special_offers?: bool,
+     *   template_ids?: array<int, int>,
+     *   template_slugs?: array<int, string>,
+     *   bulk_ids?: array<int, int>,
+     *   bulk_slugs?: array<int, string>
+     * }|null  $unpublishedLookup
+     * @return array<int, array<string, mixed>>
+     */
+    public function salesVisibleOffers(?array $unpublishedLookup = null): array
+    {
+        $rawOffers = is_array($this->offers) ? $this->offers : [];
+        if (empty($rawOffers)) {
+            return [];
+        }
+
+        $lookup = $unpublishedLookup ?? self::unpublishedOfferLookup();
+        if (array_key_exists('show_special_offers', $lookup) && ! self::toStrictBoolean($lookup['show_special_offers'], true)) {
+            return [];
+        }
+
+        $hiddenTemplateIds = $lookup['template_ids'] ?? [];
+        $hiddenTemplateSlugs = $lookup['template_slugs'] ?? [];
+        $hiddenBulkIds = $lookup['bulk_ids'] ?? [];
+        $hiddenBulkSlugs = $lookup['bulk_slugs'] ?? [];
+
+        $visible = [];
+
+        foreach ($rawOffers as $index => $offer) {
+            if (! is_array($offer)) {
+                continue;
+            }
+
+            $isActive = array_key_exists('is_active', $offer)
+                ? self::toStrictBoolean($offer['is_active'], false)
+                : true;
+            if (! $isActive) {
+                continue;
+            }
+
+            $isPublished = array_key_exists('is_published_to_sales', $offer)
+                ? self::toStrictBoolean($offer['is_published_to_sales'], false)
+                : true;
+            if (! $isPublished) {
+                continue;
+            }
+
+            if (filled($offer['offer_template_id'] ?? null) && in_array((int) $offer['offer_template_id'], $hiddenTemplateIds, true)) {
+                continue;
+            }
+
+            if (filled($offer['bulk_offer_id'] ?? null) && in_array((int) $offer['bulk_offer_id'], $hiddenBulkIds, true)) {
+                continue;
+            }
+
+            $offerSlug = mb_strtolower(trim((string) ($offer['id'] ?? '')));
+            if ($offerSlug !== '') {
+                if (in_array($offerSlug, $hiddenTemplateSlugs, true) || in_array($offerSlug, $hiddenBulkSlugs, true)) {
+                    continue;
+                }
+            } else {
+                $offer['id'] = 'offer_' . $index;
+            }
+
+            $visible[] = $offer;
+        }
+
+        return $visible;
+    }
+
+    /**
+     * Whether this entry has at least one active, published Sales-visible offer.
+     * Uses a precomputed attribute when batch-set by controllers/Livewire, or computes on demand.
+     */
+    public function getHasSalesOffersAttribute(): bool
+    {
+        if (array_key_exists('has_sales_offers', $this->attributes)) {
+            return (bool) $this->attributes['has_sales_offers'];
+        }
+
+        return count($this->salesVisibleOffers()) > 0;
     }
 
     // -------------------------------------------------------------------------
