@@ -302,5 +302,67 @@ class PriceEntryColumnFiltersTest extends TestCase
             ->resetTableFilters()
             ->filterTable('hold_status', ['STOP'])
             ->assertCanNotSeeTableRecords([$audiVisible, $audiStopped, $bmwOtherBrand]);
+
+        // On-demand `loadExcelFilterOptions()` strictly obeys brand scoping & hides STOP entries
+        $salesCodeItems = Livewire::test(ListPriceEntries::class)
+            ->call('loadExcelFilterOptions', 'model_sales_code')
+            ->effects['returns'][0] ?? [];
+        $salesCodeValues = array_column($salesCodeItems, 'value');
+        $this->assertContains('AUDI-A3-OK', $salesCodeValues);
+        $this->assertNotContains('AUDI-R8-STOP', $salesCodeValues);
+        $this->assertNotContains('BMW-X3-OTHER', $salesCodeValues);
+    }
+
+    public function test_toggling_columns_keeps_livewire_snapshot_lightweight_without_payload_too_large(): void
+    {
+        // Seed 80 distinct entries to verify snapshot size stays O(1) and does NOT grow with catalog size
+        for ($i = 1; $i <= 80; $i++) {
+            PriceEntry::create([
+                'crm_id'           => "CRM-BULK-{$i}",
+                'brand_id'         => $this->audi->id,
+                'model_name'       => "Model {$i}",
+                'model_sales_code' => "AUDI-CODE-{$i}-RETAIL-2026",
+                'year'             => 2026,
+                'official_price'   => 1_000_000 + ($i * 10_000),
+                'execution_price'  => 1_050_000 + ($i * 10_000),
+                'hold_status'      => 'NO',
+            ]);
+        }
+
+        $this->actingAs($this->superAdmin);
+
+        $component = Livewire::test(ListPriceEntries::class)->assertOk();
+
+        // Snapshot must remain well below 100 KB even with 80 distinct options per column
+        $snapshotBytes = strlen(json_encode($component->snapshot));
+        $this->assertLessThan(100 * 1024, $snapshotBytes, "Expected lightweight snapshot < 100KB, got {$snapshotBytes} bytes.");
+
+        // Lazy-loading options via Livewire returns all 80 distinct sales codes on demand
+        $loadedOptions = $component->call('loadExcelFilterOptions', 'model_sales_code')->effects['returns'][0] ?? [];
+        $this->assertCount(80, $loadedOptions);
+
+        // Simulate clicking "Apply columns" in Filament's Columns Manager (toggle columns on/off)
+        $columns = $component->get('tableColumns');
+        $this->assertIsArray($columns);
+        foreach ($columns as &$col) {
+            if (($col['name'] ?? null) === 'protection_3m_price') {
+                $col['isToggled'] = true;
+            }
+            if (($col['name'] ?? null) === 'updated_at') {
+                $col['isToggled'] = true;
+            }
+            if (($col['name'] ?? null) === 'official_price') {
+                $col['isToggled'] = false;
+            }
+        }
+        unset($col);
+
+        $component
+            ->call('applyTableColumnManager', $columns)
+            ->assertOk()
+            ->assertHasNoErrors();
+
+        $afterSnapshotBytes = strlen(json_encode($component->snapshot));
+        $this->assertLessThan(100 * 1024, $afterSnapshotBytes);
     }
 }

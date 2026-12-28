@@ -152,13 +152,19 @@ class AdminBilingualLocaleTest extends TestCase
             ->assertOk()
             ->assertSee('كود البيع')
             ->assertSee('تصفية: كود البيع')
-            ->assertSee('تحديد الكل')
             ->call('applyColumnFilter', 'model_sales_code', ['values' => ['AUDI-Q5-2026']])
             ->assertCanSeeTableRecords([$this->entry])
             ->call('applyColumnFilter', 'model_sales_code', ['values' => ['NON-EXISTENT-CODE']])
             ->assertCanNotSeeTableRecords([$this->entry])
             ->call('clearColumnFilter', 'model_sales_code')
             ->assertCanSeeTableRecords([$this->entry]);
+
+        // Shared Excel filter popover rendered once on the Admin layout translates cleanly in Arabic
+        $this->actingAs($this->superAdmin, 'web')
+            ->withSession([SetAdminLocale::SESSION_KEY => 'ar'])
+            ->get('/admin/price-entries')
+            ->assertOk()
+            ->assertSee('تحديد الكل');
     }
 
     public function test_admin_and_sales_locales_remain_strictly_isolated_in_same_session(): void
