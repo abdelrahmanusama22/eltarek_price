@@ -835,41 +835,32 @@ class PriceEntryResource extends Resource
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('crm_id')
-                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.crm_id'), 'crm_id', 'multi-select', [
-                        'options' => static::getCrmIdFilterOptions(),
-                    ]))
+                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.crm_id'), 'crm_id', 'multi-select'))
                     ->getStateUsing(fn (PriceEntry $record): ?string => filled($record->crm_id) ? $record->crm_id : $record->car?->crm_id)
                     ->sortable()
                     ->searchable(),
 
                 Tables\Columns\TextColumn::make('model_name')
-                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.model'), 'model_name', 'multi-select', [
-                        'options' => static::getModelFilterOptions(),
-                    ]))
+                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.model'), 'model_name', 'multi-select'))
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('model_sales_code')
                     ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.sales_code'), 'model_sales_code', 'multi-select', [
-                        'options' => static::getSalesCodeFilterOptions(),
-                        'wide'    => true,
+                        'wide' => true,
                     ]))
                     ->searchable()
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('brand.name')
-                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.brand'), 'brand', 'multi-select', [
-                        'options' => static::getBrandFilterOptions(),
-                    ]))
+                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.brand'), 'brand', 'multi-select'))
                     ->badge()
                     ->sortable()
                     ->toggleable(),
 
                 Tables\Columns\TextInputColumn::make('official_price')
-                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.official_price'), 'official_price', 'multi-select', [
-                        'options' => static::getPriceFilterOptions('official_price'),
-                    ]))
+                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.official_price'), 'official_price', 'multi-select'))
                     ->type('number')
                     ->sortable()
                     ->rules(['required', 'numeric', 'min:0'])
@@ -877,9 +868,7 @@ class PriceEntryResource extends Resource
                     ->toggleable(),
 
                 Tables\Columns\TextInputColumn::make('execution_price')
-                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.execution_price'), 'execution_price', 'multi-select', [
-                        'options' => static::getPriceFilterOptions('execution_price'),
-                    ]))
+                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.execution_price'), 'execution_price', 'multi-select'))
                     ->type('number')
                     ->sortable()
                     ->rules(['required', 'numeric', 'min:0'])
@@ -887,9 +876,7 @@ class PriceEntryResource extends Resource
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('max_selling_price')
-                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.max_selling_price'), 'max_selling_price', 'multi-select', [
-                        'options' => static::getPriceFilterOptions('max_selling_price'),
-                    ]))
+                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.max_selling_price'), 'max_selling_price', 'multi-select'))
                     ->money('EGP')
                     ->sortable()
                     ->color('success')
@@ -903,9 +890,7 @@ class PriceEntryResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\SelectColumn::make('hold_status')
-                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.hold'), 'hold_status', 'multi-select', [
-                        'options' => static::getHoldStatusFilterOptions(),
-                    ]))
+                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.hold'), 'hold_status', 'multi-select'))
                     ->options([
                         'NO'           => __('admin.hold.no_available'),
                         'YES'          => __('admin.hold.yes_hidden'),

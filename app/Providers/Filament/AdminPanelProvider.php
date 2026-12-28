@@ -73,8 +73,14 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->assets([
                 Js::make('drag-to-scroll', public_path('js/filament-drag-scroll.js')),
+                Js::make('excel-column-filter', public_path('js/excel-column-filter.js')),
                 Css::make('custom-scrollbar', public_path('css/custom-scrollbar.css')),
             ])
+            // Shared single Excel-style column filter popover (prevents per-column DOM & snapshot bloat)
+            ->renderHook(
+                PanelsRenderHook::BODY_END,
+                fn (): string => view('filament.tables.excel-column-filter-popover')->render(),
+            )
             // Typography: Cairo (Arabic) + Inter (English) across Admin panel & login
             ->renderHook(
                 PanelsRenderHook::HEAD_END,

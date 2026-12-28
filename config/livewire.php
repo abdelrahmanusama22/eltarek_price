@@ -274,9 +274,9 @@ return [
     */
 
     'payload' => [
-        'max_size' => 1024 * 1024,   // 1MB - maximum request payload size in bytes
-        'max_nesting_depth' => 10,   // Maximum depth of dot-notation property paths
-        'max_calls' => 50,           // Maximum method calls per request
-        'max_components' => 200,     // Maximum components per batch request
+        'max_size' => (int) env('LIVEWIRE_PAYLOAD_MAX_SIZE', 2 * 1024 * 1024),   // 2MB safe ceiling (env-configurable)
+        'max_nesting_depth' => (int) env('LIVEWIRE_PAYLOAD_MAX_NESTING_DEPTH', 10),   // Maximum depth of dot-notation property paths
+        'max_calls' => (int) env('LIVEWIRE_PAYLOAD_MAX_CALLS', 50),           // Maximum method calls per request
+        'max_components' => (int) env('LIVEWIRE_PAYLOAD_MAX_COMPONENTS', 200),     // Maximum components per batch request
     ],
 ];

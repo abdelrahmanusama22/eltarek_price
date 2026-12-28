@@ -28,14 +28,15 @@ class ExcelColumnFilter
 
     /**
      * Shorthand for a searchable multi-select Excel column header filter.
+     * Options are fetched lazily via `loadExcelFilterOptions()` when the header popover opens,
+     * keeping `$tableColumns` Livewire snapshots lightweight.
      *
-     * @param  array<int|string, string>  $options
+     * @param  array<int|string, string>  $options  Deprecated eager options (retained for call-site compatibility, not embedded in snapshot).
      */
-    public static function multiSelectLabel(string $title, string $filterName, array $options, bool $wide = false): HtmlString
+    public static function multiSelectLabel(string $title, string $filterName, array $options = [], bool $wide = false): HtmlString
     {
         return static::label($title, $filterName, 'multi-select', [
-            'options' => $options,
-            'wide'    => $wide,
+            'wide' => $wide,
         ]);
     }
 
