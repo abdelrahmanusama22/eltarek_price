@@ -11,7 +11,9 @@ use App\Models\Brand;
 use App\Models\Car;
 use App\Models\PriceEntry;
 use App\Policies\PriceEntryPolicy;
+use App\Services\PriceEntryOfferColumnsService;
 use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -901,6 +903,143 @@ class PriceEntryResource extends Resource
                     ->sortable()
                     ->toggleable(),
 
+                Tables\Columns\TextColumn::make('cashback_percent')
+                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.col_cashback'), 'cashback_percent', 'multi-select'))
+                    ->getStateUsing(fn (PriceEntry $record): string => PriceEntryOfferColumnsService::resolveCashbackOffer($record)['formatted'] ?? '—')
+                    ->badge()
+                    ->color(function (PriceEntry $record): string {
+                        $cashback = PriceEntryOfferColumnsService::resolveCashbackOffer($record);
+                        if ($cashback === null) {
+                            return 'gray';
+                        }
+
+                        return $cashback['is_published'] ? 'success' : 'warning';
+                    })
+                    ->tooltip(function (PriceEntry $record): string {
+                        $cashback = PriceEntryOfferColumnsService::resolveCashbackOffer($record);
+                        $canEdit = PriceEntryPolicy::canUpdateDynamicOffers(auth()->user())
+                            && (bool) auth()->user()?->canAccessPriceEntry($record);
+
+                        if ($cashback === null) {
+                            return $canEdit
+                                ? __('admin.price_entry.cashback_empty_edit_tip')
+                                : __('admin.price_entry.cashback_none_option');
+                        }
+
+                        $status = $cashback['is_published']
+                            ? __('admin.offer_visibility.status_live')
+                            : __('admin.offer_visibility.status_draft');
+
+                        return $canEdit
+                            ? __('admin.price_entry.cashback_edit_tip', ['title' => $cashback['title'], 'status' => $status])
+                            : ($cashback['title'] . ' (' . $status . ')');
+                    })
+                    ->action(
+                        Actions\Action::make('edit_cashback_percent')
+                            ->modalHeading(fn (PriceEntry $record): string => __('admin.price_entry.cashback_modal_heading', [
+                                'vehicle' => trim(($record->brand?->name ?? '') . ' ' . ($record->model_name ?? '')),
+                            ]))
+                            ->modalDescription(__('admin.price_entry.cashback_modal_desc'))
+                            ->modalWidth('md')
+                            ->modalSubmitActionLabel(__('admin.price_entry.cashback_modal_submit'))
+                            ->disabled(fn (PriceEntry $record): bool => ! (
+                                PriceEntryPolicy::canUpdateDynamicOffers(auth()->user())
+                                && (bool) auth()->user()?->canAccessPriceEntry($record)
+                            ))
+                            ->fillForm(function (PriceEntry $record): array {
+                                $existing = PriceEntryOfferColumnsService::resolveCashbackOffer($record, includeInactive: true);
+
+                                return [
+                                    'cashback_percent'      => ($existing && $existing['is_active']) ? $existing['percent'] : null,
+                                    'is_active'             => $existing ? $existing['is_active'] : true,
+                                    'is_published_to_sales' => $existing ? $existing['is_published'] : true,
+                                ];
+                            })
+                            ->form([
+                                Forms\Components\TextInput::make('cashback_percent')
+                                    ->label(__('admin.price_entry.cashback_input_label'))
+                                    ->helperText(__('admin.price_entry.cashback_input_helper'))
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->maxValue(100)
+                                    ->step(0.01)
+                                    ->suffix('%')
+                                    ->nullable(),
+                                Forms\Components\Toggle::make('is_active')
+                                    ->label(__('admin.common.active'))
+                                    ->default(true),
+                                Forms\Components\Toggle::make('is_published_to_sales')
+                                    ->label(__('admin.offer_visibility.publish_toggle'))
+                                    ->helperText(__('admin.offer_visibility.publish_helper'))
+                                    ->default(true),
+                            ])
+                            ->action(function (PriceEntry $record, array $data): void {
+                                $user = auth()->user();
+                                abort_unless(
+                                    $user !== null
+                                    && PriceEntryPolicy::canUpdateDynamicOffers($user)
+                                    && $user->canAccessPriceEntry($record),
+                                    403
+                                );
+
+                                $rawPercent = $data['cashback_percent'] ?? null;
+                                $percent = ($rawPercent === '' || $rawPercent === null) ? null : (float) $rawPercent;
+
+                                PriceEntryOfferColumnsService::updateCashbackPercentage(
+                                    entry: $record,
+                                    actor: $user,
+                                    percent: $percent,
+                                    isActive: (bool) ($data['is_active'] ?? true),
+                                    isPublishedToSales: (bool) ($data['is_published_to_sales'] ?? true),
+                                );
+
+                                Notification::make()
+                                    ->title(__('admin.price_entry.cashback_updated_notif'))
+                                    ->success()
+                                    ->send();
+                            })
+                    )
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('zero_interest_offer')
+                    ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.col_zero_interest'), 'has_zero_interest', 'ternary', [
+                        'placeholder' => __('admin.excel_filter.all_entries'),
+                        'trueLabel'   => __('admin.price_entry.zero_interest_yes'),
+                        'falseLabel'  => __('admin.price_entry.zero_interest_no'),
+                    ]))
+                    ->getStateUsing(fn (PriceEntry $record): string => PriceEntryOfferColumnsService::resolveZeroInterestOffer($record) !== null ? '0' : '—')
+                    ->badge()
+                    ->color(function (PriceEntry $record): string {
+                        $zero = PriceEntryOfferColumnsService::resolveZeroInterestOffer($record);
+                        if ($zero === null) {
+                            return 'gray';
+                        }
+
+                        return $zero['is_published'] ? 'info' : 'warning';
+                    })
+                    ->tooltip(function (PriceEntry $record): string {
+                        $zero = PriceEntryOfferColumnsService::resolveZeroInterestOffer($record);
+                        if ($zero === null) {
+                            return __('admin.price_entry.zero_interest_readonly_tip');
+                        }
+
+                        $status = $zero['is_published']
+                            ? __('admin.offer_visibility.status_live')
+                            : __('admin.offer_visibility.status_draft');
+
+                        return $zero['title'] . ' (' . $status . ') — ' . __('admin.price_entry.zero_interest_readonly_tip');
+                    })
+                    ->action(function ($livewire, PriceEntry $record): void {
+                        $user = auth()->user();
+                        if (! $user || ! PriceEntryPolicy::canUpdateDynamicOffers($user)) {
+                            return;
+                        }
+                        abort_unless($user->canAccessPriceEntry($record), 403);
+
+                        $livewire->mountTableAction('manage_offers', (string) $record->getKey());
+                    })
+                    ->toggleable(),
+
                 Tables\Columns\IconColumn::make('offers_count')
                     ->label(fn (): HtmlString => static::excelColumnLabel(__('admin.price_entry.col_has_offers'), 'has_offers', 'ternary', [
                         'placeholder' => __('admin.excel_filter.all_entries'),
@@ -1074,6 +1213,28 @@ class PriceEntryResource extends Resource
 
                         return empty($values) ? $query : $query->whereIn('price_entries.max_selling_price', $values);
                     }),
+
+                Tables\Filters\SelectFilter::make('cashback_percent')
+                    ->label(__('admin.price_entry.col_cashback'))
+                    ->multiple()
+                    ->searchable()
+                    ->placeholder(__('admin.excel_filter.all_entries'))
+                    ->options(fn (): array => PriceEntryOfferColumnsService::getCashbackFilterOptions(static::getEloquentQuery()))
+                    ->query(fn (Builder $query, array $data): Builder => PriceEntryOfferColumnsService::applyCashbackFilter(
+                        $query,
+                        (array) ($data['values'] ?? []),
+                    )),
+
+                Tables\Filters\TernaryFilter::make('has_zero_interest')
+                    ->label(__('admin.price_entry.col_zero_interest'))
+                    ->placeholder(__('admin.excel_filter.all_entries'))
+                    ->trueLabel(__('admin.price_entry.zero_interest_yes'))
+                    ->falseLabel(__('admin.price_entry.zero_interest_no'))
+                    ->queries(
+                        true: fn (Builder $query): Builder => PriceEntryOfferColumnsService::applyZeroInterestFilter($query, true),
+                        false: fn (Builder $query): Builder => PriceEntryOfferColumnsService::applyZeroInterestFilter($query, false),
+                        blank: fn (Builder $query): Builder => $query,
+                    ),
 
                 Tables\Filters\TernaryFilter::make('has_offers')
                     ->label(__('admin.price_entry.col_has_offers'))
@@ -1334,6 +1495,10 @@ class PriceEntryResource extends Resource
                                     }),
                                 Forms\Components\Toggle::make('is_active')
                                     ->label(__('admin.common.active'))
+                                    ->default(true)
+                                    ->inline(false),
+                                Forms\Components\Toggle::make('is_published_to_sales')
+                                    ->label(__('admin.offer_visibility.publish_toggle'))
                                     ->default(true)
                                     ->inline(false),
                                 Forms\Components\Textarea::make('note')
